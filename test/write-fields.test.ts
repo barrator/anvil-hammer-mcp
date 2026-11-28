@@ -17,6 +17,15 @@ describe("sameValue", () => {
     ["", null],
     [[], null],
     [{ date: "2026-01-01" }, "2026-01-01"],
+    // JSON values (canvas.data, E1): JSON text equals the object, key order and {} vs [] do not matter.
+    [{ pages: [{ n: 1 }], v: 2 }, '{"v":2,"pages":[{"n":1}]}'],
+    [
+      { b: 1, a: 2 },
+      { a: 2, b: 1 },
+    ],
+    [{}, []],
+    [{}, "[]"],
+    ['{"tl-1":5}', { "tl-1": 5 }],
   ])("%j equals %j", (a, b) => expect(sameValue(a, b)).toBe(true));
 
   it.each([
@@ -24,6 +33,10 @@ describe("sameValue", () => {
     [{ id: "a" }, { id: "b" }],
     [true, false],
     ["text", null],
+    [{ a: 1 }, { a: 2 }],
+    [{ a: 1 }, null],
+    ["[b]bold[/b]", "bold"],
+    ["[p]x[/p]", "[p]y[/p]"],
   ])("%j differs from %j", (a, b) => expect(sameValue(a, b)).toBe(false));
 });
 
@@ -35,6 +48,14 @@ describe("compareReadBack", () => {
       { d: "old" },
     );
     expect(r).toEqual({ stored: ["a"], ignored: ["b", "d"], different: ["c"] });
+  });
+
+  it("counts a JSON value returned in another form as stored, and an emptied one as ignored", () => {
+    const r = compareReadBack(
+      { data: { shapes: [1], v: 1 }, other: { a: 1 } },
+      { data: '{"v":1,"shapes":[1]}', other: [] },
+    );
+    expect(r).toEqual({ stored: ["data"], ignored: ["other"], different: [] });
   });
 });
 
@@ -77,8 +98,12 @@ describe("validateFields", () => {
     expect(() =>
       validateFields(def, { nope: 1 }, { template: "article", strictTemplates: true }),
     ).toThrow(/Unknown field/);
+    // Location is probed since the E1 types run; a template never probed only warns.
+    expect(() =>
+      validateFields(def, { nope: 1 }, { template: "location", strictTemplates: true }),
+    ).toThrow(/Unknown field/);
     expect(
-      validateFields(def, { nope: 1 }, { template: "location", strictTemplates: true }).warnings[0],
+      validateFields(def, { nope: 1 }, { template: "species", strictTemplates: true }).warnings[0],
     ).toMatch(/not probed yet/);
     expect(
       validateFields(def, { nope: 1 }, { template: "person", strictTemplates: false }).warnings[0],

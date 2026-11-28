@@ -17,6 +17,13 @@ export interface ToolContext {
   maxResponseChars: number;
   /** Technical log hook (hosted mode): one record per tool call, never content. */
   onToolCall?: (r: ToolCallRecord) => void;
+  /** Tools to expose (WA_TOOLS); undefined: all of them. */
+  tools?: ReadonlySet<string>;
+}
+
+/** Is this tool exposed by the configuration? */
+export function enabled(ctx: ToolContext, name: string): boolean {
+  return !ctx.tools || ctx.tools.has(name);
 }
 
 /** What the technical log keeps of a tool call: identifiers and outcome only. */
@@ -152,26 +159,43 @@ export function renderList(
   header: string,
   source: string,
   all: Json[],
-  opts: { offset: number; fields?: string[]; complete: boolean; notes?: string[] },
+  opts: {
+    offset: number;
+    fields?: string[];
+    complete: boolean;
+    notes?: string[];
+    /** `all` is one page read from World Anvil at this offset (shared catalogs). */
+    page?: { start: number; more: boolean };
+  },
 ): CallToolResult {
   const prepared = all.map((e) => pickFields(compactElement(e), opts.fields));
-  const fit = fitList(prepared, opts.offset, ctx.maxResponseChars);
+  const fit = fitList(prepared, opts.page ? 0 : opts.offset, ctx.maxResponseChars);
   const items = fit.items.map((item) => {
     const f = fitElement(item, ctx.maxResponseChars);
     return f.value;
   });
   const shownTo = opts.offset + items.length;
+  const counts = opts.page
+    ? `One page from offset ${opts.page.start}: ${items.length} item(s) shown.`
+    : `${all.length} item(s) in total; showing ${items.length ? `${opts.offset + 1}-${shownTo}` : "none"}.`;
   const lines = [
-    serverLine(
-      `${header} ${all.length} item(s) in total; showing ${items.length ? `${opts.offset + 1}-${shownTo}` : "none"}. ${UNTRUSTED_NOTICE}`,
-    ),
+    serverLine(`${header} ${counts} ${UNTRUSTED_NOTICE}`),
     ...(opts.notes ?? []).map(serverLine),
     wrapUntrusted(source, JSON.stringify(items, null, 2)),
   ];
   if (fit.truncated) {
     lines.push(
       serverLine(
-        `Response truncated to about ${ctx.maxResponseChars} characters. Call again with offset=${fit.nextOffset} for the next items.`,
+        opts.page
+          ? `Response truncated to about ${ctx.maxResponseChars} characters: ask for fewer fields to see the whole page.`
+          : `Response truncated to about ${ctx.maxResponseChars} characters. Call again with offset=${fit.nextOffset} for the next items.`,
+      ),
+    );
+  }
+  if (opts.page?.more) {
+    lines.push(
+      serverLine(
+        `This shared list is read one page of up to 50 at a time: call again with offset=${opts.page.start + 50} for the next page.`,
       ),
     );
   }

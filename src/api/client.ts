@@ -3,6 +3,9 @@ import type { Secrets } from "../config/secrets.js";
 import { Redactor } from "../redact.js";
 
 export type Json = Record<string, unknown>;
+
+/** Most items kept from one list walk (memory and response size). */
+export const MAX_LIST_ITEMS = 10_000;
 export type Method = "GET" | "PUT" | "POST" | "PATCH" | "DELETE";
 
 export type ApiErrorKind =
@@ -248,7 +251,11 @@ export class WorldAnvilClient {
     return entities as Json[];
   }
 
-  /** Walk every page of a list endpoint. */
+  /**
+   * Walk every page of a list endpoint, keeping at most MAX_LIST_ITEMS items.
+   * A page bigger than asked for means World Anvil ignored the page size and
+   * sent the whole list at once (seen on rpgsystems): paging stops there.
+   */
   async listAll(
     path: string,
     parentId: string | undefined,
@@ -258,9 +265,29 @@ export class WorldAnvilClient {
     const items: Json[] = [];
     for (let page = 0; page < maxPages; page++) {
       const batch = await this.listPage(path, parentId, page * PAGE_SIZE, extra);
-      items.push(...batch);
+      for (const item of batch) {
+        if (items.length >= MAX_LIST_ITEMS) return { items, complete: false };
+        items.push(item);
+      }
+      if (batch.length > PAGE_SIZE) return { items, complete: true };
       if (batch.length < PAGE_SIZE) return { items, complete: true };
     }
     return { items, complete: false };
+  }
+
+  /**
+   * One page of a list (shared catalogs, which can hold more than 100,000
+   * elements): at most PAGE_SIZE items from `offset`. `oversized` when World
+   * Anvil ignored the page size; only the first PAGE_SIZE items are kept.
+   */
+  async listOnePage(
+    path: string,
+    parentId: string | undefined,
+    offset: number,
+  ): Promise<{ items: Json[]; more: boolean; oversized: boolean }> {
+    const batch = await this.listPage(path, parentId, offset);
+    if (batch.length > PAGE_SIZE)
+      return { items: batch.slice(0, PAGE_SIZE), more: true, oversized: true };
+    return { items: batch, more: batch.length === PAGE_SIZE, oversized: false };
   }
 }
