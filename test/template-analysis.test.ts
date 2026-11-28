@@ -57,6 +57,19 @@ describe("template probe analysis", () => {
     expect(Object.keys(r.templates.rank!.specific)).toEqual(["insignia"]);
   });
 
+  it("finds nothing specific in one template alone, and its fields once a plain article is added", () => {
+    // E1 types run: a single location article gave 0 fields (everything is "common to all").
+    const loc = { id: "1", templateType: "location", title: "t", demonym: "d", climate: null };
+    const alone = analyzeTemplates([loc], ["id", "title"]);
+    expect(alone.templates.location!.specific).toEqual({});
+    const withPlain = analyzeTemplates(
+      [loc, { id: "2", templateType: "article", title: "t" }],
+      ["id", "title"],
+    );
+    expect(withPlain.genericBasis).toBe("plain-article-template");
+    expect(Object.keys(withPlain.templates.location!.specific)).toEqual(["climate", "demonym"]);
+  });
+
   it("records kinds, never values", () => {
     const r = analyzeTemplates(
       [{ id: "1", templateType: "person", secretName: "Invented Real-Looking Name" }],

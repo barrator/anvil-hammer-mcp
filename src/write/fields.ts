@@ -64,6 +64,10 @@ export function validateFields(
   for (const [k, v] of Object.entries(body)) {
     const f = known[k];
     if (f?.writable === false) {
+      if (f.writeRefusal)
+        throw new ValidationError(
+          `Refused: ${def.name} field "${k}" cannot be written: ${f.writeRefusal} Nothing was sent.`,
+        );
       warnings.push(`Field "${k}" is computed by World Anvil and was not sent.`);
       continue;
     }
@@ -154,15 +158,19 @@ export function referencesIn(def: TypeDef, body: Json, template?: string): RefTo
   return out;
 }
 
-/** Safe defaults for create: private and draft where the type has those fields. Explicit values win. */
+/**
+ * Safe defaults for create: private and draft where the type has those fields
+ * and they can be written. Explicit values win.
+ */
 export function applyCreateDefaults(def: TypeDef, body: Json): { body: Json; applied: string[] } {
   const out = { ...body };
   const applied: string[] = [];
-  if ("state" in def.fields && out.state === undefined) {
+  const settable = (k: string) => def.fields[k] !== undefined && def.fields[k].writable !== false;
+  if (settable("state") && out.state === undefined) {
     out.state = "private";
     applied.push("state=private");
   }
-  if ("isDraft" in def.fields && out.isDraft === undefined) {
+  if (settable("isDraft") && out.isDraft === undefined) {
     out.isDraft = true;
     applied.push("isDraft=true");
   }
@@ -186,17 +194,47 @@ export function isPlaceholderRef(v: unknown): boolean {
   return id === -1 || id === "-1";
 }
 
+const isEmptyObject = (v: unknown) =>
+  !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0;
+
 const isEmpty = (v: unknown) =>
   v === undefined ||
   v === null ||
   v === "" ||
   (Array.isArray(v) && v.length === 0) ||
+  isEmptyObject(v) ||
   isPlaceholderRef(v);
+
+/** JSON with object keys sorted, so key order does not matter. */
+function canonicalJson(v: unknown): string {
+  return JSON.stringify(v, (_k, x: unknown) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.fromEntries(
+          Object.entries(x as Json).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        )
+      : x,
+  );
+}
+
+/** A string holding a JSON object or array, parsed; undefined otherwise (BBCode stays text). */
+function jsonText(s: string): unknown {
+  const t = s.trim();
+  if (!((t.startsWith("{") && t.endsWith("}")) || (t.startsWith("[") && t.endsWith("]"))))
+    return undefined;
+  try {
+    const parsed: unknown = JSON.parse(t);
+    return parsed && typeof parsed === "object" ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Comparable form of a value: references → sorted ids, World Anvil dates →
- * date string, "true"/"false" → booleans, numeric strings → numbers, CRLF → LF.
- * Empty values (null, "", []) are all null.
+ * date string, "true"/"false" → booleans, numeric strings → numbers, CRLF → LF,
+ * JSON text → the value it holds, objects → JSON with sorted keys.
+ * Empty values (null, "", [], {}) are all null: PHP turns an empty object
+ * into an empty array.
  */
 function normalize(v: unknown): unknown {
   if (isEmpty(v)) return null;
@@ -207,10 +245,12 @@ function normalize(v: unknown): unknown {
     const s = v.replace(/\r\n/g, "\n");
     if (s === "true") return true;
     if (s === "false") return false;
+    const parsed = jsonText(s);
+    if (parsed !== undefined) return normalize(parsed);
     return /^-?\d+(\.\d+)?$/.test(s.trim()) ? Number(s.trim()) : s;
   }
   if (v && typeof v === "object" && typeof (v as Json).date === "string") return (v as Json).date;
-  return JSON.stringify(v);
+  return canonicalJson(v);
 }
 
 /** Booleans may come back as 1/0 and false may come back empty. */

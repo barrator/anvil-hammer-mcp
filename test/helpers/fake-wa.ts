@@ -273,6 +273,21 @@ export function seedData() {
         email: "fake@example.invalid",
         discordRefreshToken: "fake-discord-refresh-YYYY",
         someNewField: "not registered",
+        // Registered or seen live, but not in the allowlist: never shown.
+        bio: "Invented bio text",
+        lastLogin: { date: "2026-01-01 00:00:00.000000" },
+        signature: "Invented signature",
+        socialTwitter: "invented-handle",
+        roles: ["ROLE_INVENTED"],
+        coauthors: [{ id: "user-fake-0002", title: "invented-coauthor" }],
+        timezone: "UTC",
+        worldsLimit: 3,
+        // An allowlisted reference keeps only its id and title.
+        activeWorld: {
+          id: "world-read-0001",
+          title: "Invented Read World",
+          secretKey: "nested-zzz",
+        },
       },
     ],
   };

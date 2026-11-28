@@ -1,6 +1,7 @@
 /** Stage E: new types, account and catalog data, upsert tools, tool groups. Offline. */
 import { describe, expect, it } from "vitest";
 import { ConfigError, parseTools } from "../src/config/index.js";
+import { REGISTRY, visibleFields } from "../src/registry/index.js";
 import { mergeLane, parseLane } from "../src/tools/upsert.js";
 import { seedData } from "./helpers/fake-wa.js";
 import { connect, untrustedJson } from "./helpers/setup.js";
@@ -46,9 +47,40 @@ describe("account data and shared lists", () => {
     expect(r.text).toContain("read-only through this server");
     const shown = untrustedJson(r.text) as Record<string, unknown>;
     expect(shown.username).toBe("fake-user");
-    for (const f of ["token", "email", "discordRefreshToken", "someNewField"])
-      expect(shown, f).not.toHaveProperty(f);
-    expect(r.text).not.toContain("fake-profile-token");
+    // Only the allowlist, whatever else World Anvil sends (registered or not).
+    expect(Object.keys(shown).sort()).toEqual(
+      ["activeWorld", "id", "timezone", "title", "username", "worldsLimit"].sort(),
+    );
+    expect(shown.activeWorld).toEqual({ id: "world-read-0001", title: "Invented Read World" });
+    for (const s of ["fake-profile-token", "Invented bio", "Invented signature", "invented-handle"])
+      expect(r.text, s).not.toContain(s);
+    for (const s of ["ROLE_INVENTED", "invented-coauthor", "nested-zzz", "fake@example"])
+      expect(r.text, s).not.toContain(s);
+  });
+
+  it("leaves out of your profile a reference to a world that cannot be read", async () => {
+    const data = seedData();
+    data.extra.user![0]!.activeWorld = {
+      id: "world-blocked-0002",
+      title: "Invented Blocked World",
+    };
+    const { call } = await connect({ data });
+    const r = await call("wa_get", { type: "user", id: "user-fake-0001" });
+    expect(r.isError, r.text).toBe(false);
+    expect(untrustedJson(r.text)).not.toHaveProperty("activeWorld");
+    expect(r.text).not.toContain("Invented Blocked World");
+  });
+
+  it("filters any profile through the allowlist, field by field", () => {
+    const shown = visibleFields(REGISTRY.user!, {
+      id: "u",
+      username: "n",
+      brandNewField: "x",
+      email: "e",
+      avatar: { id: 12, url: "https://example.invalid/a.png" },
+      activeWorld: { id: -1 },
+    });
+    expect(shown).toEqual({ id: "u", username: "n" });
   });
 
   it("refuses another user's profile without calling World Anvil for it", async () => {
@@ -143,6 +175,30 @@ describe("new world types", () => {
     expect(fake.calls.filter((c) => c.path === "world/notebooks")).toHaveLength(0);
     const g = await call("wa_get", { type: "notebook", id: "notebook-edit-0001" });
     expect(g.isError, g.text).toBe(false);
+  });
+
+  it("reads a notebook's state and isDraft but refuses to write them, and sets no visibility default", async () => {
+    const { call, fake } = await connect();
+    const c = await call("wa_create", {
+      type: "notebook",
+      data: { title: "Invented notebook", world: { id: EDIT_WORLD } },
+    });
+    expect(c.isError, c.text).toBe(false);
+    const put = fake.calls.find((x) => x.method === "PUT")!;
+    expect(put.body).not.toHaveProperty("state");
+    expect(put.body).not.toHaveProperty("isDraft");
+    for (const [type, id, data] of [
+      ["notebook", "notebook-edit-0001", { state: "public" }],
+      ["notesection", "notesection-edit-0001", { isDraft: false }],
+      ["blockfolder", "blockfolder-edit-0001", { title: "Renamed", state: "private" }],
+    ] as const) {
+      await call("wa_get", { type, id });
+      const u = await call("wa_update", { type, id, data });
+      expect(u.text, type).toMatch(
+        /Refused: \w+ field "(state|isDraft)" cannot be written: World Anvil returns it but does not store the value sent.*Nothing was sent/,
+      );
+    }
+    expect(fake.calls.filter((x) => x.method === "PATCH")).toHaveLength(0);
   });
 
   it("refuses a create without the fields World Anvil requires, before sending", async () => {

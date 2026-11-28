@@ -21,7 +21,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets an AI assistant read 
 | `wa_restore`               | List an element's backups, or put it back as it was.                                                |
 | `wa_delete`                | Delete an element. **Not exposed** unless `WA_ENABLE_DELETE=true`.                                  |
 
-Types: every element type of the World Anvil API (worlds, articles and their templates, categories, secrets, subscriber groups, timelines and events, maps, layers, markers, notebooks and notes, statblocks, variables, canvases, chronicles, images, manuscripts…). Types not yet verified by a live test are marked so by `wa_describe`. Your profile, your block templates, marker types and RPG systems are read-only. Eras have no API route: they appear inside timelines. Images cannot be uploaded through the API.
+Types: every element type of the World Anvil API (worlds, articles and their templates, categories, secrets, subscriber groups, timelines and events, maps, layers, markers, notebooks and notes, statblocks, variables, canvases, chronicles, images, manuscripts…). Types not yet verified by a live test are marked so by `wa_describe`. Your profile, your block templates, marker types and RPG systems are read-only; only a fixed list of profile fields is ever shown (no tokens or personal details). Eras have no API route: they appear inside timelines. Images cannot be uploaded through the API.
 
 `WA_TOOLS` chooses the exposed tools: `full` (default), `essential` (`wa_describe`, `wa_get`, `wa_list`, `wa_list_worlds`, `wa_list_articles`, `wa_create_article`, `wa_update_article`, `wa_restore`), or a comma-separated list of names.
 

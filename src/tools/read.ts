@@ -100,8 +100,8 @@ async function sharedWorldReadable(
 }
 
 /** Element as the read tools show it: visible fields only, text as Markdown on request. */
-function view(def: TypeDef, element: Json, format: "markdown" | "bbcode") {
-  const visible = visibleFields(def, element);
+function view(ctx: ToolContext, def: TypeDef, element: Json, format: "markdown" | "bbcode") {
+  const visible = visibleFields(def, element, { canReadWorld: (w) => ctx.access.canRead(w) });
   return format === "markdown"
     ? elementToMarkdown(def.name, visible)
     : { element: visible, converted: [], placeholders: false, rawFallback: [] };
@@ -316,7 +316,7 @@ export function registerReadTools(server: McpServer, ctx: ToolContext) {
         }
 
         state.rememberRead(type, id, element);
-        const v = view(t, element, format);
+        const v = view(ctx, t, element, format);
         return renderElement(
           ctx,
           `${type} "${id}", granularity ${g}.${scope === "world" ? "" : ` ${scopeNote(scope)}`}`,
@@ -395,7 +395,7 @@ export function registerReadTools(server: McpServer, ctx: ToolContext) {
         if (scopeOf(t) === "world") items.push(...all);
         else for (const i of all) if (await sharedWorldReadable(ctx, state, t, i)) items.push(i);
         rememberAll(state, type, items, world);
-        const views = items.map((i) => view(t, i, format));
+        const views = items.map((i) => view(ctx, t, i, format));
         const where =
           parentType === "none"
             ? "shared list"
@@ -469,7 +469,7 @@ export function registerReadTools(server: McpServer, ctx: ToolContext) {
             return true;
           });
           const def = getType("article");
-          const views = filtered.map((a) => view(def, a, format));
+          const views = filtered.map((a) => view(ctx, def, a, format));
           const filters = [
             category_id && `category ${category_id}`,
             template && `template ${template}`,

@@ -121,7 +121,9 @@ describe("registry", () => {
     expect(REGISTRY.variablecollection!.verbs).not.toContain("create");
     expect(REGISTRY.notebook!.list).toBeUndefined();
     expect(REGISTRY.notebook!.refusals?.list).toMatch(/cannot be listed/);
-    expect(REGISTRY.canvas!.fields.data!.note).toMatch(/not returned by the read-back/);
+    expect(REGISTRY.canvas!.fields.data!.note).toMatch(
+      /granularities 0 and 2.*compares it after normalization/,
+    );
     expect(Object.keys(REGISTRY.era!.fields)).toEqual(
       expect.arrayContaining([
         "isDraft",
@@ -149,7 +151,16 @@ describe("registry", () => {
     expect(REGISTRY.history!.fields.parsedContent).toMatchObject({ hidden: true, writable: false });
     for (const f of ["token", "email", "discordToken", "discordRefreshToken", "dob"])
       expect(REGISTRY.user!.fields[f], f).toMatchObject({ hidden: true });
-    expect(REGISTRY.user!.outputAllowlist).toBe(true);
+    // The profile is shown through an explicit allowlist; every other field is hidden.
+    const allow = REGISTRY.user!.outputAllowlist!;
+    expect(allow).toEqual(
+      expect.arrayContaining(["id", "username", "title", "url", "locale", "timezone"]),
+    );
+    for (const [k, f] of Object.entries(REGISTRY.user!.fields))
+      expect(Boolean(f.hidden), k).toBe(!allow.includes(k));
+    for (const def of Object.values(REGISTRY))
+      for (const k of def.outputAllowlist ?? [])
+        expect(def.fields[k], `${def.name}.${k}`).toBeDefined();
   });
 
   it("records the owner's timeline and event observations, unverified until a live run", () => {
@@ -252,10 +263,15 @@ describe("registry", () => {
     for (const name of ["timeline", "history", "category", "chronicle", "canvas"])
       expect(REGISTRY[name]!.fields, name).not.toHaveProperty("isDraft");
     // Ignored on create in the E1 types runs.
-    for (const name of ["notebook", "notesection", "blockfolder", "note"]) {
-      expect(REGISTRY[name]!.fields, name).not.toHaveProperty("state");
-      expect(REGISTRY[name]!.fields, name).not.toHaveProperty("isDraft");
-    }
+    expect(REGISTRY.note!.fields).not.toHaveProperty("state");
+    expect(REGISTRY.note!.fields).not.toHaveProperty("isDraft");
+    // Returned on read but not stored when sent (E1 types runs): read-only, refused on write.
+    for (const name of ["notebook", "notesection", "blockfolder"])
+      for (const k of ["state", "isDraft"])
+        expect(REGISTRY[name]!.fields[k], `${name}.${k}`).toMatchObject({
+          writable: false,
+          writeRefusal: expect.stringMatching(/does not store the value sent/),
+        });
     expect(REGISTRY.subscribergroup!.fields).not.toHaveProperty("state");
     expect(REGISTRY.subscribergroup!.fields).not.toHaveProperty("isDraft");
   });

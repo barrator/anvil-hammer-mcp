@@ -50,6 +50,12 @@ export interface FieldDef {
   /** Computed by World Anvil; never sent on create, update or restore. */
   writable?: false;
   /**
+   * With writable false: a write that gives this field is refused (with this
+   * reason) instead of sending the rest. For fields World Anvil returns but
+   * ignores when sent, where silently dropping them would mislead.
+   */
+  writeRefusal?: string;
+  /**
    * Never shown by the read tools (kept in backups): rendered duplicates such as
    * `parsedContent`, and secrets or personal data such as a profile's tokens.
    */
@@ -130,8 +136,12 @@ export interface TypeDef {
   verifiedVerbs?: Verb[];
   /** "verified" once a live-test run observed this type in a real response (set from observed.ts only). */
   status?: "verified" | "unverified";
-  /** Show only registered, non-hidden fields (types that may carry personal data). */
-  outputAllowlist?: true;
+  /**
+   * Types that carry personal data: the read tools show only these top-level
+   * fields. Every other field, registered or not, is removed; a nested object
+   * keeps only its id and title.
+   */
+  outputAllowlist?: readonly string[];
   /** Direct reference to the world. Absent for the world type itself. */
   world?: WorldLink;
   /** Parent chain used when the world reference is missing, tried in order. */

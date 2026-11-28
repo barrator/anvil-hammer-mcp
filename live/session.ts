@@ -91,7 +91,16 @@ const line = (text: string, re: RegExp) =>
 export const ignoredIn = (text: string) => line(text, /did NOT store: ([^\n]+)/);
 export const storedIn = (text: string) => line(text, /Stored: ([^\n]+)/);
 
-/** Every created element must come back private (and draft where the type has it). */
+/** A visibility value as reported: the known values themselves, anything else by its kind only. */
+function visibilityValue(v: unknown): string {
+  if (v === undefined) return "absent";
+  if (v === null || v === "" || typeof v === "boolean" || v === 0 || v === 1)
+    return JSON.stringify(v);
+  if (v === "public" || v === "private") return v;
+  return `other ${Array.isArray(v) ? "array" : typeof v}`;
+}
+
+/** Every created element must come back private (and draft where the type has it and this server sets it). */
 export async function checkPrivateDraft(
   report: LiveReport,
   raw: WorldAnvilClient,
@@ -100,8 +109,15 @@ export async function checkPrivateDraft(
 ) {
   const def = REGISTRY[type]!;
   const el = await raw.request<Json>("GET", def.path, { id, granularity: def.backupGranularity });
-  const hasState = "state" in def.fields;
-  const hasDraft = "isDraft" in def.fields;
+  // Only visibility fields this server sets; read-only ones (notebooks…) are recorded, not checked.
+  const settable = (k: string) => def.fields[k] !== undefined && def.fields[k].writable !== false;
+  const readOnly = ["state", "isDraft"].filter((k) => def.fields[k]?.writable === false);
+  if (readOnly.length)
+    report.quirks[`${type}: read-only visibility as created`] = Object.fromEntries(
+      readOnly.map((k) => [k, visibilityValue(el[k])]),
+    );
+  const hasState = settable("state");
+  const hasDraft = settable("isDraft");
   if (!hasState && !hasDraft) return;
   // Strict, as in stage B: a missing state or isDraft is a registry error to fix, not a pass.
   const privateOk = !hasState || el.state === "private";

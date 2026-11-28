@@ -466,15 +466,36 @@ export function scopeOf(def: TypeDef): "world" | "account" | "catalog" {
 
 /**
  * What the read tools may show of an element: hidden fields removed (rendered
- * duplicates, tokens, personal data); for allowlisted types, only registered fields.
- * Backups keep the whole element.
+ * duplicates, tokens, personal data). A type with an output allowlist (the
+ * user profile) shows only the listed fields: anything else, registered or
+ * not, is removed, a nested object keeps only its id and title, and a
+ * reference to a world that cannot be read is left out. Backups keep the whole element.
  */
-export function visibleFields(def: TypeDef, element: Record<string, unknown>) {
+export function visibleFields(
+  def: TypeDef,
+  element: Record<string, unknown>,
+  opts: { canReadWorld?: (worldId: string) => boolean } = {},
+) {
   const out: Record<string, unknown> = {};
+  if (def.outputAllowlist) {
+    for (const k of def.outputAllowlist) {
+      const v = element[k];
+      if (v === undefined || Array.isArray(v)) continue;
+      if (v === null || typeof v !== "object") {
+        out[k] = v;
+        continue;
+      }
+      const o = v as Record<string, unknown>;
+      const id = typeof o.id === "string" || typeof o.id === "number" ? String(o.id) : undefined;
+      if (id === undefined || id === "-1") continue; // no reference, or the {"id": -1} placeholder
+      if (def.fields[k]?.refType === "world" && opts.canReadWorld && !opts.canReadWorld(id))
+        continue;
+      out[k] = { id: o.id, ...(typeof o.title === "string" ? { title: o.title } : {}) };
+    }
+    return out;
+  }
   for (const [k, v] of Object.entries(element)) {
-    const f = def.fields[k];
-    if (f?.hidden) continue;
-    if (def.outputAllowlist && !f) continue;
+    if (def.fields[k]?.hidden) continue;
     out[k] = v;
   }
   return out;

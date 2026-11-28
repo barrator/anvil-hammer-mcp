@@ -18,7 +18,23 @@ const world = () => ref("world");
 const image = (extra: Partial<FieldDef> = {}) =>
   ref("image", { note: "Reference to an image already uploaded on World Anvil.", ...extra });
 /** Seen in the E1 types run (2026-11-28): sent on create, never stored. */
-const NO_VISIBILITY = "No state or isDraft: both were ignored on create (E1 types run); not set.";
+/** Notebooks, note sections, block folders: state and isDraft are read back, but values sent are ignored. */
+const VISIBILITY_IGNORED =
+  "World Anvil returns it but does not store the value sent (E1 types runs); change it on the site.";
+const readOnlyVisibility = (): Record<string, FieldDef> => ({
+  state: spec("string", {
+    writable: false,
+    writeRefusal: VISIBILITY_IGNORED,
+    note: "Read only: World Anvil returns it but ignores the value sent (E1 types runs).",
+  }),
+  isDraft: spec("boolean", {
+    writable: false,
+    writeRefusal: VISIBILITY_IGNORED,
+    note: "Read only: World Anvil returns it but ignores the value sent (E1 types runs).",
+  }),
+});
+const VISIBILITY_READ_ONLY =
+  "state and isDraft come back on read, but the values sent are not stored (E1 types runs): read-only here, and a write that gives them is refused.";
 const MANUSCRIPT_READ_ONLY =
   "Manuscripts are read-only here: in the E1 types run World Anvil ignored a new manuscript's world and its parts' links to their parents, so they cannot be tied to a world reliably.";
 const manuscriptRefusals = {
@@ -220,7 +236,8 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     world: worldRef("2"),
     parents: [],
     fields: {
-      ...without(COMMON, "state", "isDraft"),
+      ...COMMON,
+      ...readOnlyVisibility(),
       title: spec("string", { requiredOnCreate: true }),
       world: world(),
       color: spec("string"),
@@ -232,7 +249,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       author: author(),
     },
     quirks: [
-      NO_VISIBILITY,
+      VISIBILITY_READ_ONLY,
       "No list route: world/notebooks (the spec's route) answers not found, even right after a notebook is created (E1 coverage and types runs). Read notebooks by ID; their sections and notes are listed under them.",
     ],
   }),
@@ -244,7 +261,8 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     list: { path: "notebook/notesections", parentType: "notebook" },
     parents: [parent("notebook", "notebook", "2")],
     fields: {
-      ...without(COMMON, "state", "isDraft"),
+      ...COMMON,
+      ...readOnlyVisibility(),
       title: spec("string", { requiredOnCreate: true }),
       notebook: ref("notebook", { requiredOnCreate: true }),
       color: spec("string"),
@@ -253,7 +271,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       notes: refs("note", { writable: false }),
       author: author(),
     },
-    quirks: [NO_VISIBILITY],
+    quirks: [VISIBILITY_READ_ONLY],
   }),
 
   note: worldType({
@@ -300,14 +318,15 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     world: worldRef("2"),
     parents: [],
     fields: {
-      ...without(COMMON, "state", "isDraft"),
+      ...COMMON,
+      ...readOnlyVisibility(),
       title: spec("string", { requiredOnCreate: true }),
       world: ref("world", { requiredOnCreate: true }),
       identifier: spec("string"),
       blocks: refs("block", { writable: false }),
       author: author(),
     },
-    quirks: [NO_VISIBILITY],
+    quirks: [VISIBILITY_READ_ONLY],
   }),
 
   block: worldType({
@@ -349,13 +368,13 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       data: spec("object", {
         requiredOnCreate: true,
         kindConfirmed: false,
-        note: "The canvas content (shapes, pages, settings) as JSON. Required on create (422 without it), but not returned by the read-back (E1 types runs): where World Anvil returns it is not known yet.",
+        note: "The canvas content (shapes, pages, settings) as JSON. Required on create (422 without it). Returned at granularities 0 and 2, possibly in another form (JSON text, {} as []): the read-back compares it after normalization.",
       }),
       author: author(),
     },
     quirks: [
       "No isDraft: ignored on create (E1 types run, second pass); not set.",
-      "data is required on create (422 without it) but did not come back in the read-back at any granularity read (E1 types runs): the read-back reports it as not stored.",
+      "data is required on create (422 without it). It is present at granularities 0 and 2 (E1 second pass), but the empty {} sent came back empty, so its form changes (PHP turns {} into []). JSON values are compared after normalization (JSON text equals the object, key order and {} vs [] do not matter); the next types run sends a non-empty value and reports the returned shape.",
     ],
   }),
 
@@ -584,23 +603,35 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     verbs: ["get"],
     apiVerbs: ["get", "update"],
     parents: [],
-    outputAllowlist: true,
+    // Only these fields are ever shown; everything else the profile carries (tokens,
+    // personal details, social links, login data…) is removed, registered or not.
+    outputAllowlist: [
+      "id",
+      "username",
+      "title",
+      "url",
+      "locale",
+      "timezone",
+      "membershipType",
+      "worldsLimit",
+      "activeWorld",
+    ],
     fields: {
       id: ro("string"),
       title: ro("string"),
       username: ro("string"),
       url: ro("string"),
       locale: ro("string"),
-      timezone: ro("string", { hidden: true }),
-      membership: ro("boolean"),
+      timezone: ro("string"),
       membershipType: ro("string"),
-      bio: ro("string"),
-      registerDate: ro("date"),
-      updateDate: ro("date"),
       activeWorld: ref("world", { writable: false }),
-      avatar: image({ writable: false }),
       worldsLimit: ro("integer"),
-      // Never shown: secrets and personal data the profile carries (spec).
+      // In the spec, never shown (not in the allowlist).
+      membership: ro("boolean", { hidden: true }),
+      bio: ro("string", { hidden: true }),
+      registerDate: ro("date", { hidden: true }),
+      updateDate: ro("date", { hidden: true }),
+      avatar: image({ writable: false, hidden: true }),
       token: ro("string", { hidden: true }),
       email: ro("string", { hidden: true }),
       dob: ro("string", { hidden: true }),
@@ -614,7 +645,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     },
     quirks: [
       "Only your own profile can be read (the token's user).",
-      "The profile carries tokens and personal data (spec): only a short list of public fields is shown.",
+      "The profile carries tokens and personal data (spec, and many more fields seen live): only a fixed list of fields is shown, everything else is removed.",
     ],
   },
 
