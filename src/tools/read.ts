@@ -352,6 +352,7 @@ export function registerReadTools(server: McpServer, ctx: ToolContext) {
         const t = getType(type);
         if (type === "world") throw new ToolError("Use wa_list_worlds to list worlds.");
         if (!t.list || !t.verbs.includes("list")) {
+          if (t.refusals?.list) throw new ToolError(t.refusals.list);
           throw new ToolError(
             type === "era"
               ? "Eras cannot be listed (World Anvil has no route for them): read the timeline at granularity 2 and look at its eras field."

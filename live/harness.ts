@@ -88,6 +88,20 @@ export class Ledger {
     return this.entries.some((e) => e.id === id);
   }
 
+  /**
+   * Drop entries without any call to World Anvil, for an element the API cannot
+   * delete (it must then be deleted on the site). Unknown ids are returned, not dropped.
+   */
+  forget(ids: readonly string[]): { forgotten: LedgerEntry[]; unknown: string[] } {
+    const forgotten = this.entries.filter((e) => ids.includes(e.id));
+    const unknown = ids.filter((id) => !this.entries.some((e) => e.id === id));
+    if (forgotten.length) {
+      this.entries = this.entries.filter((e) => !ids.includes(e.id));
+      writeFileSync(this.file, JSON.stringify(this.entries, null, 2) + "\n");
+    }
+    return { forgotten, unknown };
+  }
+
   /** Forget an element once it has been deleted. */
   remove(id: string): void {
     this.entries = this.entries.filter((e) => e.id !== id);

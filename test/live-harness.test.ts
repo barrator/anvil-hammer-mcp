@@ -312,3 +312,19 @@ describe("live-test harness guard, stage E reads", () => {
     ).rejects.toThrow(/not in the ledger/);
   });
 });
+
+describe("ledger forget", () => {
+  it("drops only the named entries, without any call, and reports unknown ids", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ahm-live-forget-"));
+    const file = join(dir, "ledger.json");
+    const l = new Ledger(file);
+    l.record("variablecollection", "vc-1", "MCP-TEST-collection");
+    l.record("notebook", "nb-1", "MCP-TEST-notebook");
+    const r = l.forget(["vc-1", "not-there"]);
+    expect(r.forgotten.map((e) => e.id)).toEqual(["vc-1"]);
+    expect(r.unknown).toEqual(["not-there"]);
+    const again = new Ledger(file);
+    expect(again.has("vc-1")).toBe(false);
+    expect(again.has("nb-1")).toBe(true);
+  });
+});

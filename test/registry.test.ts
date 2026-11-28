@@ -119,6 +119,9 @@ describe("registry", () => {
       expect(REGISTRY[name]!.refusals?.create, name).toMatch(/read-only/);
     }
     expect(REGISTRY.variablecollection!.verbs).not.toContain("create");
+    expect(REGISTRY.notebook!.list).toBeUndefined();
+    expect(REGISTRY.notebook!.refusals?.list).toMatch(/cannot be listed/);
+    expect(REGISTRY.canvas!.fields.data!.note).toMatch(/not returned by the read-back/);
     expect(Object.keys(REGISTRY.era!.fields)).toEqual(
       expect.arrayContaining([
         "isDraft",
@@ -246,10 +249,10 @@ describe("registry", () => {
   });
 
   it("has no draft or visibility fields where World Anvil has none", () => {
-    for (const name of ["timeline", "history", "category", "chronicle"])
+    for (const name of ["timeline", "history", "category", "chronicle", "canvas"])
       expect(REGISTRY[name]!.fields, name).not.toHaveProperty("isDraft");
-    // Ignored on create in the E1 types run.
-    for (const name of ["notebook", "notesection", "blockfolder"]) {
+    // Ignored on create in the E1 types runs.
+    for (const name of ["notebook", "notesection", "blockfolder", "note"]) {
       expect(REGISTRY[name]!.fields, name).not.toHaveProperty("state");
       expect(REGISTRY[name]!.fields, name).not.toHaveProperty("isDraft");
     }

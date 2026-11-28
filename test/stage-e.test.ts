@@ -116,7 +116,7 @@ describe("new world types", () => {
     expect(r.text).toMatch(/parent_id is required: the notesection/);
   });
 
-  it("creates a note with the undocumented type set by default, private", async () => {
+  it("creates a note with the undocumented type set by default (notes have no visibility fields)", async () => {
     const { call, fake } = await connect();
     const r = await call("wa_create", {
       type: "note",
@@ -129,12 +129,20 @@ describe("new world types", () => {
     expect(r.isError, r.text).toBe(false);
     const put = fake.calls.find((c) => c.method === "PUT")!;
     expect(put.path).toBe("note");
-    expect(put.body).toMatchObject({
-      type: "default",
-      state: "private",
-      isDraft: true,
-      content: "[p]Invented note.[/p]",
-    });
+    expect(put.body).toMatchObject({ type: "default", content: "[p]Invented note.[/p]" });
+    expect(put.body).not.toHaveProperty("state");
+    expect(put.body).not.toHaveProperty("isDraft");
+  });
+
+  it("explains that notebooks cannot be listed, and lists their sections", async () => {
+    const { call, fake } = await connect();
+    const r = await call("wa_list", { type: "notebook", parent_id: EDIT_WORLD });
+    expect(r.text).toMatch(
+      /Notebooks cannot be listed: .*answers not found.*Read a notebook by its ID/,
+    );
+    expect(fake.calls.filter((c) => c.path === "world/notebooks")).toHaveLength(0);
+    const g = await call("wa_get", { type: "notebook", id: "notebook-edit-0001" });
+    expect(g.isError, g.text).toBe(false);
   });
 
   it("refuses a create without the fields World Anvil requires, before sending", async () => {

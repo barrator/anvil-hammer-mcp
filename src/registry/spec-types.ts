@@ -212,7 +212,11 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     name: "notebook",
     description: "A notebook of private notes, divided into sections.",
     path: "notebook",
-    list: { path: "world/notebooks", parentType: "world" },
+    // No list: world/notebooks answers not found, even right after a create (E1 live runs).
+    verbs: ["get", "create", "update", "delete"],
+    refusals: {
+      list: "Notebooks cannot be listed: World Anvil's notebook list (world/notebooks) answers not found, even right after a notebook is created (E1 live runs). Read a notebook by its ID.",
+    },
     world: worldRef("2"),
     parents: [],
     fields: {
@@ -229,7 +233,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     },
     quirks: [
       NO_VISIBILITY,
-      "Listing a world's notebooks (world/notebooks) answered not found in the E1 coverage run: the route may not exist, or answer so for a world without notebooks. Read notebooks by ID.",
+      "No list route: world/notebooks (the spec's route) answers not found, even right after a notebook is created (E1 coverage and types runs). Read notebooks by ID; their sections and notes are listed under them.",
     ],
   }),
 
@@ -260,7 +264,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     world: worldRef("2"),
     parents: [parent("notesection", "notesection", "2")],
     fields: {
-      ...COMMON,
+      ...without(COMMON, "state", "isDraft"),
       title: spec("string", { requiredOnCreate: true }),
       notesection: ref("notesection", { requiredOnCreate: true }),
       type: notes("string", 'Required by World Anvil although undocumented; "default".'),
@@ -281,7 +285,10 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       author: author(),
     },
     createDefaults: { type: "default" },
-    quirks: ['Notes require an undocumented type: "default" (from notes); set by default.'],
+    quirks: [
+      'Notes require an undocumented type: "default" (from notes); set by default.',
+      "No state or isDraft: both were ignored on create (E1 types run, second pass); not set.",
+    ],
   }),
 
   // ---------- statblocks ----------
@@ -336,16 +343,20 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     world: worldRef("2"),
     parents: [],
     fields: {
-      ...COMMON,
+      ...without(COMMON, "isDraft"),
       title: spec("string", { requiredOnCreate: true }),
       world: world(),
       data: spec("object", {
         requiredOnCreate: true,
-        note: "The canvas content (shapes, pages, settings) as JSON. Required: World Anvil answers 422 without it (E1 types run).",
+        kindConfirmed: false,
+        note: "The canvas content (shapes, pages, settings) as JSON. Required on create (422 without it), but not returned by the read-back (E1 types runs): where World Anvil returns it is not known yet.",
       }),
       author: author(),
     },
-    quirks: [],
+    quirks: [
+      "No isDraft: ignored on create (E1 types run, second pass); not set.",
+      "data is required on create (422 without it) but did not come back in the read-back at any granularity read (E1 types runs): the read-back reports it as not stored.",
+    ],
   }),
 
   chronicle: worldType({
