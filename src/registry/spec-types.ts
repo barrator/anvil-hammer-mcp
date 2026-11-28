@@ -6,7 +6,19 @@
  * Text fields are marked BBCode only where World Anvil's editor uses BBCode
  * for them; the coverage probe reports whether real values hold BBCode tags.
  */
-import { COMMON, bb, notes, parent, ref, refs, ro, spec, without, worldRef } from "./build.js";
+import {
+  COMMON,
+  bb,
+  notes,
+  parent,
+  ref,
+  refs,
+  ro,
+  seen,
+  spec,
+  without,
+  worldRef,
+} from "./build.js";
 import type { FieldDef, TypeDef } from "./types.js";
 
 const G3 = ["-1", "0", "2"];
@@ -34,7 +46,7 @@ const readOnlyVisibility = (): Record<string, FieldDef> => ({
   }),
 });
 const VISIBILITY_READ_ONLY =
-  "state and isDraft come back on read, but the values sent are not stored (E1 types runs): read-only here, and a write that gives them is refused.";
+  "state and isDraft come back on read (null on a new element), but the values sent are not stored (E1 types runs): read-only here, and a write that gives them is refused.";
 const MANUSCRIPT_READ_ONLY =
   "Manuscripts are read-only here: in the E1 types run World Anvil ignored a new manuscript's world and its parts' links to their parents, so they cannot be tied to a world reliably.";
 const manuscriptRefusals = {
@@ -173,6 +185,10 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       opacityOutline: spec("integer"),
       opacityFill: spec("integer"),
       markertype: ref("markertype"),
+      // Seen in real responses (E1 coverage run): read-only until a live write.
+      geoZ: seen("integer"),
+      isDeleted: seen("boolean"),
+      type: seen("string"),
       group: ref("markergroup"),
       targetLocation: ref("article"),
       targetMap: ref("map"),
@@ -320,13 +336,14 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     fields: {
       ...COMMON,
       ...readOnlyVisibility(),
+      id: ro("integer", { note: "Block folder IDs are numbers (E1 types run)." }),
       title: spec("string", { requiredOnCreate: true }),
       world: ref("world", { requiredOnCreate: true }),
       identifier: spec("string"),
       blocks: refs("block", { writable: false }),
       author: author(),
     },
-    quirks: [VISIBILITY_READ_ONLY],
+    quirks: [VISIBILITY_READ_ONLY, "Block folder IDs are numbers, not UUIDs (E1 types run)."],
   }),
 
   block: worldType({
@@ -368,13 +385,13 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       data: spec("object", {
         requiredOnCreate: true,
         kindConfirmed: false,
-        note: "The canvas content (shapes, pages, settings) as JSON. Required on create (422 without it). Returned at granularities 0 and 2, possibly in another form (JSON text, {} as []): the read-back compares it after normalization.",
+        note: "The canvas content (shapes, pages, settings) as a JSON object. Required on create (422 without it). Returned at granularities 0 and 2, not at -1. An empty {} comes back empty.",
       }),
       author: author(),
     },
     quirks: [
       "No isDraft: ignored on create (E1 types run, second pass); not set.",
-      "data is required on create (422 without it). It is present at granularities 0 and 2 (E1 second pass), but the empty {} sent came back empty, so its form changes (PHP turns {} into []). JSON values are compared after normalization (JSON text equals the object, key order and {} vs [] do not matter); the next types run sends a non-empty value and reports the returned shape.",
+      "data is required on create (422 without it). A non-empty object is stored as sent and returned as an object at granularities 0 and 2, not at -1 (E1 types run, fourth commit); an empty {} came back empty (PHP turns {} into []), so JSON values are compared after normalization.",
     ],
   }),
 
@@ -408,6 +425,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     parents: [parent("article", "article", "2")],
     fields: {
       ...COMMON,
+      id: ro("integer", { note: "Image IDs are numbers." }),
       title: spec("string"),
       world: world(),
       description: spec("string"),
@@ -423,6 +441,8 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       creditArtTitle: spec("string"),
       creditArtUrl: spec("string"),
       views: ro("integer"),
+      // Seen in a real response (E1 coverage run): read-only until a live write.
+      character: seen("ref"),
       likes: ro("integer"),
       isFeatured: spec("boolean"),
       linkUrl: spec("string"),
@@ -728,6 +748,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     parents: [],
     fields: {
       ...COMMON,
+      id: ro("integer", { note: "RPG system IDs are numbers (E1 coverage run)." }),
       reference: spec("string"),
       description: spec("string"),
       publisher: spec("string"),
@@ -737,7 +758,10 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       heroesEnabled: spec("boolean"),
       weight: spec("string"),
     },
-    quirks: ["Listed without a parent (rpgsystems); the API only reads them."],
+    quirks: [
+      "Listed without a parent (rpgsystems); the API only reads them.",
+      "RPG system IDs are numbers, not UUIDs (E1 coverage run).",
+    ],
   },
 };
 

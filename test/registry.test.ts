@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NOT_YET_WRITABLE } from "../src/registry/build.js";
 import { REGISTRY, scopeOf } from "../src/registry/index.js";
 import { LIVE_OBSERVED } from "../src/registry/observed.js";
 import { connect } from "./helpers/setup.js";
@@ -121,9 +122,12 @@ describe("registry", () => {
     expect(REGISTRY.variablecollection!.verbs).not.toContain("create");
     expect(REGISTRY.notebook!.list).toBeUndefined();
     expect(REGISTRY.notebook!.refusals?.list).toMatch(/cannot be listed/);
-    expect(REGISTRY.canvas!.fields.data!.note).toMatch(
-      /granularities 0 and 2.*compares it after normalization/,
-    );
+    expect(REGISTRY.canvas!.fields.data!.note).toMatch(/granularities 0 and 2, not at -1/);
+    expect(REGISTRY.canvas!.fields.data).toMatchObject({
+      kind: "object",
+      status: "verified",
+      kindConfirmed: true,
+    });
     expect(Object.keys(REGISTRY.era!.fields)).toEqual(
       expect.arrayContaining([
         "isDraft",
@@ -163,16 +167,17 @@ describe("registry", () => {
         expect(def.fields[k], `${def.name}.${k}`).toBeDefined();
   });
 
-  it("records the owner's timeline and event observations, unverified until a live run", () => {
+  it("records the owner's timeline and event observations, verified by the E1 runs", () => {
     const h = REGISTRY.history!.fields;
-    expect(h.lane).toMatchObject({ kind: "string", status: "unverified", source: "notes" });
-    expect(h.year!.kind).toBe("string");
-    for (const k of ["month", "day", "hour", "minute"]) expect(h[k]!.kind, k).toBe("integer");
+    // lane: from the owner's reads, then seen live as JSON text (E1 coverage and timeline runs).
+    expect(h.lane).toMatchObject({ kind: "string", status: "verified", kindConfirmed: true });
+    expect(h.year).toMatchObject({ kind: "string", kindConfirmed: true });
+    for (const k of ["month", "day", "hour", "minute"])
+      expect(h[k], k).toMatchObject({ kind: "integer", status: "verified", kindConfirmed: true });
+    expect(h.parsedContent).toMatchObject({ hidden: true, status: "verified" });
     const t = REGISTRY.timeline!.fields;
-    // timeline.type was already observed live (stage B); the others wait for the E1 report.
-    expect(t.type!.status).toBe("verified");
-    for (const k of ["version", "displayRenderType", "showInToc", "allowComments"])
-      expect(t[k]!.status, k).toBe("unverified");
+    for (const k of ["type", "version", "displayRenderType", "showInToc", "allowComments", "eras"])
+      expect(t[k]!.status, k).toBe("verified");
   });
 
   it("marks the spec-only types unverified, and the types seen live verified", () => {
@@ -184,10 +189,35 @@ describe("registry", () => {
       "subscribergroup",
       "timeline",
       "history",
+      // E1 runs.
+      "map",
+      "marker",
+      "markertype",
+      "notebook",
+      "notesection",
+      "note",
+      "blockfolder",
+      "canvas",
+      "chronicle",
+      "image",
+      "era",
+      "user",
+      "rpgsystem",
     ])
       expect(REGISTRY[name]!.status, name).toBe("verified");
-    for (const name of ["map", "note", "image", "chronicle", "user", "era"])
+    // Never seen in a real response; an empty list confirms the list verb only.
+    for (const name of ["layer", "markergroup", "block", "variable", "manuscript", "blocktemplate"])
       expect(REGISTRY[name]!.status, name).toBe("unverified");
+    for (const name of [
+      "layer",
+      "markergroup",
+      "variablecollection",
+      "manuscript",
+      "blocktemplate",
+    ])
+      expect(REGISTRY[name]!.verifiedVerbs, name).toEqual(["list"]);
+    expect(REGISTRY.notebook!.verifiedVerbs).toEqual(["get", "create", "update", "delete"]);
+    expect(REGISTRY.article!.verifiedVerbs).toEqual(["get", "list", "create", "update", "delete"]);
   });
 
   it("marks verified exactly the fields observed live, nothing else", () => {
@@ -208,31 +238,52 @@ describe("registry", () => {
         .filter(([, f]) => f.status !== "verified")
         .map(([k]) => k)
         .sort();
+    // Seen in real read responses but deliberately unverified and read-only (E1 coverage run).
+    const seenOnly = (name: string) =>
+      Object.entries(REGISTRY[name]!.fields)
+        .filter(([, f]) => f.writeRefusal === NOT_YET_WRITABLE)
+        .map(([k]) => k)
+        .sort();
     expect(unverified("subscribergroup")).toEqual([]);
-    expect(unverified("category")).toEqual([]);
-    // Stage E additions (names from stage B or the owner's reads) wait for the E1 live report.
-    expect(unverified("timeline")).toEqual(
-      [
-        "allowComments",
-        "almanac",
-        "author",
-        "backgroundImage",
-        "calendar",
-        "cover",
-        "displayCenterYear",
-        "displayCss",
-        "displayRenderType",
-        "eras",
-        "likes",
-        "presentationParameters",
-        "showInToc",
-        "utdOffset",
-        "version",
-        "views",
-      ].sort(),
-    );
-    expect(unverified("history")).toContain("lane");
-    expect(unverified("history")).toContain("characters");
+    expect(unverified("category")).toEqual(seenOnly("category"));
+    expect(unverified("timeline")).toEqual([]);
+    expect(unverified("history")).toEqual([
+      "alternativeDisplayRange",
+      "characters",
+      "organizations",
+    ]);
+    expect(unverified("article")).toEqual(["histories", "secrets", ...seenOnly("article")].sort());
+  });
+
+  it("adds the fields seen in E1 responses as unverified and read-only, refused on write", () => {
+    const expected: Record<string, string[]> = {
+      category: ["custom2", "custom5", "parsedDescription", "systemMeta", "views"],
+      secret: ["cssClasses", "seeded"],
+      marker: ["geoZ", "isDeleted", "type"],
+      image: ["character"],
+      article: ["allowComments", "displaySidebar", "metaTitle", "views", "webhookUpdate"],
+    };
+    for (const [type, names] of Object.entries(expected))
+      for (const k of names)
+        expect(REGISTRY[type]!.fields[k], `${type}.${k}`).toMatchObject({
+          status: "unverified",
+          source: "probe",
+          writable: false,
+          writeRefusal: NOT_YET_WRITABLE,
+        });
+    expect(
+      Object.keys(REGISTRY.article!.fields).filter((k) => {
+        const f = REGISTRY.article!.fields[k]!;
+        return f.writeRefusal === NOT_YET_WRITABLE;
+      }),
+    ).toHaveLength(39);
+    // Template fields of templates not probed yet stay out of the generic article fields.
+    for (const k of ["ancestry", "descendants", "orgchart", "motto", "demonym"])
+      expect(REGISTRY.article!.fields, k).not.toHaveProperty(k);
+    for (const k of ["parsedCustom1", "parsedCustom5", "parsedDescription"])
+      expect(REGISTRY.category!.fields[k]!.hidden, k).toBe(true);
+    for (const t of ["blockfolder", "image", "rpgsystem"])
+      expect(REGISTRY[t]!.fields.id, t).toMatchObject({ kind: "integer", kindConfirmed: true });
   });
 
   it("knows the history fields wa_upsert_timeline_event will need, as links where they link", () => {
@@ -279,7 +330,7 @@ describe("registry", () => {
   it("marks every probed template field verified, with kinds confirmed only where a value was seen", () => {
     const templates = REGISTRY.article!.templates!;
     const probe = LIVE_OBSERVED.article!.templates!;
-    for (const name of ["person", "organization", "settlement", "rank"]) {
+    for (const name of ["person", "organization", "settlement", "rank", "location"]) {
       const t = templates[name]!;
       expect(t.probed, name).toBe(true);
       expect(Object.keys(t.fields).sort(), name).toEqual([...probe[name]!.fields].sort());
@@ -300,7 +351,14 @@ describe("registry", () => {
       kindConfirmed: true,
     });
     expect(templates.organization!.fields.type).toMatchObject({ refType: "internal" });
-    expect(templates.location!.probed).toBe(false);
+    // Location (E1 types run): settlement's fields without children; history stays generic.
+    expect(Object.keys(templates.location!.fields).sort()).toEqual(
+      Object.keys(templates.settlement!.fields)
+        .filter((k) => k !== "children")
+        .sort(),
+    );
+    expect(templates.location!.fields).not.toHaveProperty("history");
+    expect(templates.location!.fields.type).toMatchObject({ refType: "internal" });
   });
 
   it("records the world links observed live at their granularity", () => {

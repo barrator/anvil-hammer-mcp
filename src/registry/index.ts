@@ -1,4 +1,4 @@
-import { COMMON, bb, notes, probe, ref, refs, ro, spec, without, worldRef } from "./build.js";
+import { COMMON, bb, notes, probe, ref, refs, ro, seen, spec, without, worldRef } from "./build.js";
 import { LIVE_OBSERVED, type ObservedKind } from "./observed.js";
 import { SPEC_TYPES } from "./spec-types.js";
 import { TEMPLATES } from "./templates.js";
@@ -84,31 +84,54 @@ const CORE: Record<string, TypeDef> = {
       secrets: spec("refs", { refType: "secret" }),
       histories: spec("refs", { refType: "history" }),
       editURL: spec("string", { writable: false }),
+      // Seen in real responses (E1 coverage run), on every template: read-only until a live write.
+      allowComments: seen("boolean"),
+      allowContentCopy: seen("boolean"),
+      articleMetadata: seen("object"),
+      articleNext: seen("ref", { refType: "article" }),
+      articlePrevious: seen("ref", { refType: "article" }),
+      badge: seen("string"),
+      block: seen("ref", { refType: "block" }),
+      commentPlaceholder: seen("string"),
+      communityUpdate: seen("string"),
+      coverIsMap: seen("boolean"),
+      coverSource: seen("string"),
+      cssClasses: seen("string"),
+      customArticleTemplate: seen("string"),
+      displayAuthor: seen("boolean"),
+      displayChildrenUnder: seen("boolean"),
+      displayCss: seen("string"),
+      displaySheet: seen("boolean"),
+      displaySidebar: seen("boolean"),
+      displayTitle: seen("boolean"),
+      editor: seen("string"),
+      gallery: seen("string"),
+      isAdultContent: seen("boolean"),
+      isEmphasized: seen("boolean"),
+      isFeaturedArticle: seen("boolean"),
+      isLocked: seen("boolean"),
+      likes: seen("integer"),
+      metaDescription: seen("string"),
+      metaTitle: seen("string"),
+      notificationDate: seen("date"),
+      passcodecta: seen("string"),
+      prompt: seen("string"),
+      seeded: seen("string"),
+      showInToc: seen("boolean"),
+      showSeeded: seen("boolean"),
+      snippet: seen("string"),
+      timeline: seen("ref", { refType: "timeline" }),
+      userMetadata: seen("object"),
+      views: seen("integer"),
+      webhookUpdate: seen("string"),
     },
     templates: {
-      location: {
-        description: "Location template (the only template the spec documents). Not probed yet.",
-        probed: false,
-        fields: {
-          alternativename: spec("string"),
-          geography: bb(),
-          population: spec("string"),
-          demographics: bb(),
-          demonym: spec("string"),
-          government: bb(),
-          history: bb(),
-          climate: bb(),
-          parent: spec("ref", { refType: "article" }),
-          type: spec("ref", { note: "Location type, an internal ID." }),
-          organization: spec("ref", { refType: "article" }),
-        },
-      },
       ...TEMPLATES,
     },
     quirks: [
       "templateType in lowercase works for every template even though the spec only lists 'article' (from notes).",
       "A new article is automatically marked WIP as well as draft (from notes).",
-      "Template-specific fields are documented for Location only; read others from an existing article at granularity 2.",
+      "Template-specific fields: the spec documents Location only; person, organization, settlement and rank were probed in stage B, location in the E1 types run (the spec's Location fields were all seen).",
     ],
   },
 
@@ -138,9 +161,32 @@ const CORE: Record<string, TypeDef> = {
       isCollapsed: spec("boolean"),
       articleRedirect: spec("ref", { refType: "article" }),
       editURL: spec("string", { writable: false }),
+      // Seen in real responses (E1 coverage run): read-only until a live write.
+      custom2: seen("string", { bbcode: true }),
+      custom3: seen("string", { bbcode: true }),
+      custom4: seen("string", { bbcode: true }),
+      custom5: seen("string", { bbcode: true }),
+      articles: seen("refs", { refType: "article" }),
+      children: seen("refs", { refType: "category" }),
+      bookcover: seen("ref", { refType: "image" }),
+      pagecover: seen("ref", { refType: "image" }),
+      defaultarticlecover: seen("ref", { refType: "image" }),
+      displayBookTitle: seen("boolean"),
+      cssClasses: seen("string"),
+      editor: seen("string"),
+      systemMeta: seen("object"),
+      views: seen("integer"),
+      // Rendered HTML duplicating the text fields: never shown.
+      parsedDescription: seen("string", { hidden: true }),
+      parsedCustom1: seen("string", { hidden: true }),
+      parsedCustom2: seen("string", { hidden: true }),
+      parsedCustom3: seen("string", { hidden: true }),
+      parsedCustom4: seen("string", { hidden: true }),
+      parsedCustom5: seen("string", { hidden: true }),
     },
     quirks: [
       "No isDraft: the key comes back empty but is never stored (stage B write run).",
+      "Besides description and custom1, the E1 coverage run saw custom2 to custom5 and their rendered duplicates (parsedDescription, parsedCustom1-5, never shown); custom2-5 are read-only until a live write.",
       "Sending 'parentCategory' does nothing; use 'parent' (from notes).",
     ],
   },
@@ -165,6 +211,9 @@ const CORE: Record<string, TypeDef> = {
       article: spec("ref", { refType: "article" }),
       author: spec("ref", { refType: "user", writable: false }),
       editURL: spec("string", { writable: false }),
+      // Seen in real responses (E1 coverage run): read-only until a live write.
+      cssClasses: seen("string"),
+      seeded: seen("string"),
     },
     quirks: [],
   },
@@ -358,7 +407,12 @@ function kindMatches(observed: ObservedKind, def: FieldDef): boolean {
     case "array":
       return def.kind === "refs" || def.kind === "list";
     case "object":
-      return def.kind === "ref" && def.refType === "image";
+      // Image references (numeric id), World Anvil dates ({date, timezone_type, timezone}), JSON values.
+      return (
+        (def.kind === "ref" && def.refType === "image") ||
+        def.kind === "date" ||
+        def.kind === "object"
+      );
   }
 }
 
@@ -433,7 +487,8 @@ function applyObservations(base: Record<string, TypeDef>): Record<string, TypeDe
         throw new Error(`Observed verb ${v} for ${name} is not a registered verb.`);
     out[name] = {
       ...def,
-      status: "verified",
+      // A route that answered with nothing (an empty list) confirms the verb, not the type.
+      status: obs.fields.length ? "verified" : "unverified",
       ...(obs.verbs ? { verifiedVerbs: [...obs.verbs] } : {}),
       fields,
       templates:

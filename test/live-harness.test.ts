@@ -98,9 +98,9 @@ describe("live report", () => {
   it("ignores the success flag when comparing with the registry", async () => {
     const { LiveReport } = await import("../live/report.js");
     const r = new LiveReport();
-    r.type("secret").listFields = ["id", "title", "success", "seeded"];
+    r.type("secret").listFields = ["id", "title", "success", "inventedField"];
     const cmp = r.registryComparison().secret!;
-    expect(cmp.notInRegistry).toEqual(["seeded"]);
+    expect(cmp.notInRegistry).toEqual(["inventedField"]);
     expect(cmp.observed).toEqual(["id", "title"]);
   });
 });

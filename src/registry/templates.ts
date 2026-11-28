@@ -1,9 +1,10 @@
 /**
- * Article template fields. The four probed templates list exactly the field
- * names the template probe saw in real granularity-2 responses (stage B probe,
- * 2026-11-28). Their status becomes `verified` through observed.ts; their
- * kind is inferred from the name and the spec (`kindConfirmed: false`) unless
- * observed.ts confirms it from a real value.
+ * Article template fields. The probed templates list exactly the field names
+ * seen in real granularity-2 responses: person, organization, settlement and
+ * rank by the stage B template probe, location by the E1 types run (2026-11-28).
+ * Their status becomes `verified` through observed.ts; their kind is inferred
+ * from the name and the spec (`kindConfirmed: false`) unless observed.ts
+ * confirms it from a real value.
  */
 import type { FieldDef, TemplateDef } from "./types.js";
 
@@ -300,6 +301,15 @@ const person: Record<string, FieldDef> = {
   weight: short(),
 };
 
+/**
+ * Location: the 43 fields the E1 types run saw on a new location article, beside
+ * a plain one. They are settlement's fields without children; the spec's
+ * Location fields are all among them (history is a generic article field).
+ */
+const location: Record<string, FieldDef> = Object.fromEntries(
+  Object.entries(settlement).filter(([k]) => k !== "children"),
+);
+
 export const TEMPLATES: Record<string, TemplateDef> = {
   person: { description: "Person (character) template.", probed: true, fields: person },
   organization: {
@@ -309,5 +319,11 @@ export const TEMPLATES: Record<string, TemplateDef> = {
     quirks: ["`type` needs an internal type ID; a type name is silently ignored."],
   },
   settlement: { description: "Settlement template.", probed: true, fields: settlement },
+  location: {
+    description:
+      "Location template (the only template the spec documents). Probed in the E1 types run: settlement's fields without children.",
+    probed: true,
+    fields: location,
+  },
   rank: { description: "Rank (title) template.", probed: true, fields: rank },
 };

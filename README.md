@@ -32,7 +32,7 @@ Types: every element type of the World Anvil API (worlds, articles and their tem
 - **No overwriting:** an element must be read in the session before it is changed, and the write is refused if someone changed it since (its `updateDate`, or its content when World Anvil returns no `updateDate`). World Anvil has no conditional writes, so a change made in the second between the check and the write cannot be detected.
 - **Backups:** before every update, restore or delete, the full element is saved as JSON (see below). If the backup fails, nothing is written.
 - **Read-back:** every create and update is read back. The result lists the fields stored, and warns about fields World Anvil accepted but did not store.
-- **Template fields:** for templates whose fields were listed from real responses (person, organization, settlement, rank), unknown fields are refused before anything is sent. Other templates accept fields with a warning.
+- **Template fields:** for templates whose fields were listed from real responses (person, organization, settlement, rank, location), unknown fields are refused before anything is sent. Other templates accept fields with a warning. Fields seen in responses but never confirmed by a write are read-only.
 - **Dry run:** `dry_run: true` shows exactly what would be sent, without writing.
 
 ### Text: Markdown and BBCode

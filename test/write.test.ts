@@ -122,10 +122,10 @@ describe("field validation", () => {
     const { call } = await connect();
     const r = await call("wa_create", {
       type: "category",
-      data: { title: "C", world: { id: EDIT_WORLD }, custom2: "x" },
+      data: { title: "C", world: { id: EDIT_WORLD }, inventedField: "x" },
     });
     expect(r.isError, r.text).toBe(false);
-    expect(r.text).toMatch(/custom2: unknown to the registry, check the read-back/);
+    expect(r.text).toMatch(/inventedField: unknown to the registry, check the read-back/);
   });
 
   it("drops computed fields with a warning", async () => {

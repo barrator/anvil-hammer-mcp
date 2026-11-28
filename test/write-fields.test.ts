@@ -98,8 +98,12 @@ describe("validateFields", () => {
     expect(() =>
       validateFields(def, { nope: 1 }, { template: "article", strictTemplates: true }),
     ).toThrow(/Unknown field/);
+    // Location is probed since the E1 types run; a template never probed only warns.
+    expect(() =>
+      validateFields(def, { nope: 1 }, { template: "location", strictTemplates: true }),
+    ).toThrow(/Unknown field/);
     expect(
-      validateFields(def, { nope: 1 }, { template: "location", strictTemplates: true }).warnings[0],
+      validateFields(def, { nope: 1 }, { template: "species", strictTemplates: true }).warnings[0],
     ).toMatch(/not probed yet/);
     expect(
       validateFields(def, { nope: 1 }, { template: "person", strictTemplates: false }).warnings[0],

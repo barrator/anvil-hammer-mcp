@@ -344,6 +344,10 @@ describe("live types: location template and image references", () => {
       specFieldsMissing: specFields.filter((f) => !(f in loc)),
     };
     report.quirks.locationTemplate = info;
+    // Generic article fields the registry does not know (names only): empty once they are all registered.
+    report.quirks.plainArticleUnregistered = Object.keys(plain)
+      .filter((k) => k !== "success" && !(k in REGISTRY.article!.fields))
+      .sort();
     report.check(
       "location article: its template fields come back at granularity 2",
       info.count > 0,

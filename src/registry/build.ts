@@ -29,6 +29,23 @@ export const probe = (kind: FieldKind, extra: Partial<FieldDef> = {}): FieldDef 
 
 export const bb = (extra: Partial<FieldDef> = {}) => spec("string", { bbcode: true, ...extra });
 
+/** Why a field seen only in read responses is refused on write. */
+export const NOT_YET_WRITABLE =
+  "it has only been seen in read responses (E1 coverage run); it becomes writable once a live write confirms that World Anvil stores it.";
+
+/**
+ * Field name seen in a real read response (E1 coverage run), not in the spec:
+ * kind inferred from the name, unverified, and read-only (a write that gives
+ * it is refused) until a live write observes it.
+ */
+export const seen = (kind: FieldKind, extra: Partial<FieldDef> = {}): FieldDef =>
+  probe(kind, {
+    writable: false,
+    writeRefusal: NOT_YET_WRITABLE,
+    note: "Seen in a real response (E1 coverage run); kind inferred from the name. Read-only until a live write confirms it.",
+    ...extra,
+  });
+
 /** Computed by World Anvil: never sent. */
 export const ro = (kind: FieldKind, extra: Partial<FieldDef> = {}) =>
   spec(kind, { writable: false, ...extra });
