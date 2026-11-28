@@ -4,7 +4,7 @@ name: npm first publish (one-off)
 # package exists and a trusted publisher can be configured on npmjs.com.
 # Every later version is published by release.yml through OIDC (no token).
 #
-# Procedure (owner):
+# Procedure (owner), in this order:
 #   1. On npmjs.com, create a granular access token that can publish, with the
 #      shortest expiry. In the repository settings, create the environment
 #      "npm-first-publish" and store the token there as the secret
@@ -12,17 +12,19 @@ name: npm first publish (one-off)
 #   2. Run this workflow on main (Actions > npm first publish > Run workflow),
 #      typing the version in package.json. It refuses any other version, any
 #      other branch, and a package that already exists on npm.
-#   3. On npmjs.com, in the package settings, add the trusted publisher:
-#      GitHub Actions, owner barrator, repository anvil-hammer-mcp, workflow
-#      release.yml, environment npm, and tick the allowed action "npm publish"
+#   3. Right after the publish: revoke the token, delete the secret and the
+#      environment "npm-first-publish".
+#   4. Later, only once the 1.0.0 pull request is reviewed and green: on
+#      npmjs.com, in the package settings, add the trusted publisher (GitHub
+#      Actions, owner barrator, repository anvil-hammer-mcp, workflow
+#      release.yml, environment npm) and tick the allowed action "npm publish"
 #      (new configurations only allow "npm stage publish" by default).
-#      Then revoke the token and delete the secret and this environment.
-#   4. Within 2 days (a new trusted publisher configuration expires if its
-#      first publish does not happen in time): merge the 1.0.0 release and
-#      push the tag v1.0.0. release.yml publishes 1.0.0 through OIDC.
+#      The same day, merge the pull request and push the tag v1.0.0:
+#      release.yml publishes 1.0.0 through OIDC. A new trusted publisher
+#      configuration expires if its first publish does not happen within 2 days.
 #   5. Only then, in the package settings: "Require two-factor authentication
 #      and disallow tokens".
-# This workflow is removed once the first publish is done.
+# The 1.0.0 pull request removes this workflow.
 
 on:
   workflow_dispatch:
@@ -56,7 +58,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
-          cache: npm
+          # No dependency cache in a release build (npm's advice for publishing).
           registry-url: https://registry.npmjs.org
       - name: Version typed matches package.json
         env:
