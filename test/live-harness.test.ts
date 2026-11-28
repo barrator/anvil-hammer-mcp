@@ -258,6 +258,17 @@ describe("live-test harness guard, stage E reads", () => {
     await expect(post(g, "map/layers?id=map-elsewhere-0001")).rejects.toThrow(HarnessError);
   });
 
+  it("allows the other spelling of a registered list route, under a discovered parent", async () => {
+    const g = readSetup();
+    await post(g, `world/maps?id=${TEST_WORLD}`);
+    await post(g, "variable_collection/variables?id=map-in-test-0001");
+    await post(g, "variablecollection/variables?id=map-in-test-0001");
+    expect(g.sent).toHaveLength(3);
+    await expect(post(g, "variable_collection/variables?id=elsewhere-0001")).rejects.toThrow(
+      HarnessError,
+    );
+  });
+
   it("matches numeric ids to the type they were listed as", async () => {
     const g = readSetup();
     await post(g, `world/images?id=${TEST_WORLD}`);

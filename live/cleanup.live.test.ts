@@ -34,15 +34,33 @@ describe("live cleanup", () => {
         failed++;
         continue;
       }
-      const path = REGISTRY[e.type]?.path ?? e.type;
-      try {
-        await client.request("DELETE", path, { id: e.id });
+      // The registry's route first, then its other spellings (e.g. variable_collection).
+      const def = Object.values(REGISTRY).find((d) => d.name === e.type || d.path === e.type);
+      const paths = [...new Set([def?.path ?? e.type, ...(def?.altPaths ?? [])])];
+      let outcome: "deleted" | "gone" | "failed" = "failed";
+      let gone = 0;
+      for (const path of paths) {
+        try {
+          await client.request("DELETE", path, { id: e.id });
+          outcome = "deleted";
+          break;
+        } catch (err) {
+          if (err instanceof WorldAnvilApiError && err.kind === "not_found") gone++;
+          // forbidden or not_found on this spelling: try the next one
+        }
+      }
+      if (outcome === "failed" && gone === paths.length) outcome = "gone";
+      if (outcome === "deleted") {
+        ledger.remove(e.id); // the harness only forgets it for a DELETE that answered ok
         deleted++;
-      } catch (err) {
-        if (err instanceof WorldAnvilApiError && err.kind === "not_found") {
-          ledger.remove(e.id);
-          alreadyGone++;
-        } else failed++;
+      } else if (outcome === "gone") {
+        ledger.remove(e.id);
+        alreadyGone++;
+      } else {
+        failed++;
+        console.log(
+          `  could not delete a ${e.type} (tried /${paths.join(", /")}): delete it on the site`,
+        );
       }
     }
     console.log(

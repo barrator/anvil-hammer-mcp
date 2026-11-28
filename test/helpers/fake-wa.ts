@@ -300,6 +300,8 @@ export interface FakeOptions {
   ignore?: (type: string, field: string, value: unknown) => boolean;
   /** Types whose elements come back without updateDate (seen live on subscriber groups). */
   noUpdateDate?: string[];
+  /** List routes that ignore limit and offset and send everything (seen live on rpgsystems). */
+  ignoreLimit?: string[];
 }
 
 /** Mimics World Anvil ignoring an organization type sent by name instead of {id}. */
@@ -435,6 +437,8 @@ export function createFakeWorldAnvil(data: FakeData = seedData(), options: FakeO
         }
       }
       if (!list) return htmlNotFound();
+      if (options.ignoreLimit?.includes(path))
+        return json({ success: true, entities: list.map((e) => shape(e, -1)) });
       return json({
         success: true,
         entities: list.slice(offset, offset + limit).map((e) => shape(e, -1)),

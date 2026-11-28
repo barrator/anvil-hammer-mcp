@@ -45,7 +45,11 @@ interface Plan {
 const PLAN: Plan[] = [
   { type: "notebook", body: () => ({ world: { id: s.testWorldId } }) },
   { type: "notesection", needs: ["notebook"], body: () => ({ notebook: { id: ids.notebook } }) },
-  { type: "note", needs: ["notesection"], body: () => ({ notesection: { id: ids.notesection } }) },
+  {
+    type: "note",
+    needs: ["notesection"],
+    body: () => ({ notesection: { id: ids.notesection }, content: "MCP test note." }),
+  },
   { type: "blockfolder", body: () => ({ world: { id: s.testWorldId } }) },
   {
     type: "block",
@@ -56,7 +60,8 @@ const PLAN: Plan[] = [
       RPGSRD: { id: ids["rpgsystem*"] },
     }),
   },
-  { type: "canvas", body: () => ({ world: { id: s.testWorldId } }) },
+  // data is required (422 without it, E1 run); the smallest JSON object is tried.
+  { type: "canvas", body: () => ({ world: { id: s.testWorldId }, data: {} }) },
   { type: "chronicle", body: () => ({ world: { id: s.testWorldId } }) },
   { type: "variablecollection", body: () => ({ world: { id: s.testWorldId } }) },
   {
@@ -178,7 +183,9 @@ describe("live types: create, read, update, delete one element of each type", ()
     for (const p of PLAN) {
       const def = REGISTRY[p.type]!;
       if (!def.verbs.includes("create") || !def.verbs.includes("delete")) {
-        skipped[p.type] = "cannot be both created and deleted: not created";
+        skipped[p.type] = def.refusals?.create
+          ? `not created: ${def.refusals.create}`
+          : "cannot be both created and deleted: not created";
         continue;
       }
       const missing = (p.needs ?? []).filter((n) => !ids[n]);
@@ -203,6 +210,17 @@ describe("live types: create, read, update, delete one element of each type", ()
       report.quirks[`create ${p.type}: ignored`] = ignoredIn(r.text);
       await checkPrivateDraft(report, s.raw, p.type, id);
       await readAllGranularities(report, s.raw, p.type, id);
+      // Does the list route work, and does it show the new element? (world/notebooks answered not found in E1.)
+      if (def.list) {
+        const pt = def.list.parentType;
+        const parentId = pt === "world" ? s.testWorldId : ids[pt];
+        if (parentId) {
+          const listed = await listType(report, s.raw, p.type, parentId);
+          report.quirks[`list ${p.type} shows the new element`] = listed.some(
+            (x) => idOf(x) === id,
+          );
+        }
+      }
 
       await s.call("wa_get", { type: p.type, id });
       const u = await s.call("wa_update", {

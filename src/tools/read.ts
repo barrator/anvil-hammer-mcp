@@ -375,7 +375,20 @@ export function registerReadTools(server: McpServer, ctx: ToolContext) {
           if (scopeOf(pdef) === "world")
             world = await checkListParent(ctx, state, parentType, parent_id);
         }
-        const { items: all, complete } = await ctx.client.listAll(t.list.path, parentId);
+        // Shared catalogs can be huge (100,000+ RPG systems): one page per call, never a full walk.
+        const catalog = scopeOf(t) === "catalog";
+        let all: Json[];
+        let complete = true;
+        let page: { start: number; more: boolean } | undefined;
+        let oversized = false;
+        if (catalog) {
+          const one = await ctx.client.listOnePage(t.list.path, parentId, offset);
+          all = one.items;
+          page = { start: offset, more: one.more };
+          oversized = one.oversized;
+        } else {
+          ({ items: all, complete } = await ctx.client.listAll(t.list.path, parentId));
+        }
         // Shared and account lists: drop anything that names a world this server hides.
         const items: Json[] = [];
         if (scopeOf(t) === "world") items.push(...all);
@@ -393,7 +406,20 @@ export function registerReadTools(server: McpServer, ctx: ToolContext) {
           `${type} list (${where}).`,
           `${t.list.path}:${parentId ?? "all"}`,
           views.map((v) => v.element),
-          { offset, fields, complete, notes: format === "markdown" ? markdownNotes(views) : [] },
+          {
+            offset,
+            fields,
+            complete,
+            page,
+            notes: [
+              ...(oversized
+                ? [
+                    "World Anvil sent more than one page here (it ignores the page size for this list); only the first 50 from this offset are kept.",
+                  ]
+                : []),
+              ...(format === "markdown" ? markdownNotes(views) : []),
+            ],
+          },
         );
       }),
     );

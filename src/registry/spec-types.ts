@@ -6,7 +6,7 @@
  * Text fields are marked BBCode only where World Anvil's editor uses BBCode
  * for them; the coverage probe reports whether real values hold BBCode tags.
  */
-import { COMMON, bb, notes, parent, ref, refs, ro, spec, worldRef } from "./build.js";
+import { COMMON, bb, notes, parent, ref, refs, ro, spec, without, worldRef } from "./build.js";
 import type { FieldDef, TypeDef } from "./types.js";
 
 const G3 = ["-1", "0", "2"];
@@ -17,6 +17,16 @@ const author = () => ref("user", { writable: false });
 const world = () => ref("world");
 const image = (extra: Partial<FieldDef> = {}) =>
   ref("image", { note: "Reference to an image already uploaded on World Anvil.", ...extra });
+/** Seen in the E1 types run (2026-11-28): sent on create, never stored. */
+const NO_VISIBILITY = "No state or isDraft: both were ignored on create (E1 types run); not set.";
+const MANUSCRIPT_READ_ONLY =
+  "Manuscripts are read-only here: in the E1 types run World Anvil ignored a new manuscript's world and its parts' links to their parents, so they cannot be tied to a world reliably.";
+const manuscriptRefusals = {
+  create: MANUSCRIPT_READ_ONLY,
+  update: MANUSCRIPT_READ_ONLY,
+  delete: MANUSCRIPT_READ_ONLY,
+};
+
 const assumedBb = () =>
   bb({ note: "BBCode assumed from the editor; the spec only says text.", kindConfirmed: false });
 
@@ -206,7 +216,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     world: worldRef("2"),
     parents: [],
     fields: {
-      ...COMMON,
+      ...without(COMMON, "state", "isDraft"),
       title: spec("string", { requiredOnCreate: true }),
       world: world(),
       color: spec("string"),
@@ -217,7 +227,10 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       campaign: ref("campaign"),
       author: author(),
     },
-    quirks: [],
+    quirks: [
+      NO_VISIBILITY,
+      "Listing a world's notebooks (world/notebooks) answered not found in the E1 coverage run: the route may not exist, or answer so for a world without notebooks. Read notebooks by ID.",
+    ],
   }),
 
   notesection: worldType({
@@ -227,7 +240,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     list: { path: "notebook/notesections", parentType: "notebook" },
     parents: [parent("notebook", "notebook", "2")],
     fields: {
-      ...COMMON,
+      ...without(COMMON, "state", "isDraft"),
       title: spec("string", { requiredOnCreate: true }),
       notebook: ref("notebook", { requiredOnCreate: true }),
       color: spec("string"),
@@ -236,7 +249,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       notes: refs("note", { writable: false }),
       author: author(),
     },
-    quirks: [],
+    quirks: [NO_VISIBILITY],
   }),
 
   note: worldType({
@@ -251,7 +264,11 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       title: spec("string", { requiredOnCreate: true }),
       notesection: ref("notesection", { requiredOnCreate: true }),
       type: notes("string", 'Required by World Anvil although undocumented; "default".'),
-      content: assumedBb(),
+      content: bb({
+        requiredOnCreate: true,
+        kindConfirmed: false,
+        note: "Required: World Anvil answers 422 without it (E1 types run). BBCode assumed from the editor.",
+      }),
       importance: spec("string"),
       color: spec("string"),
       weight: spec("integer"),
@@ -276,14 +293,14 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     world: worldRef("2"),
     parents: [],
     fields: {
-      ...COMMON,
+      ...without(COMMON, "state", "isDraft"),
       title: spec("string", { requiredOnCreate: true }),
       world: ref("world", { requiredOnCreate: true }),
       identifier: spec("string"),
       blocks: refs("block", { writable: false }),
       author: author(),
     },
-    quirks: [],
+    quirks: [NO_VISIBILITY],
   }),
 
   block: worldType({
@@ -322,7 +339,10 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       ...COMMON,
       title: spec("string", { requiredOnCreate: true }),
       world: world(),
-      data: spec("object", { note: "The canvas content (shapes, pages, settings) as JSON." }),
+      data: spec("object", {
+        requiredOnCreate: true,
+        note: "The canvas content (shapes, pages, settings) as JSON. Required: World Anvil answers 422 without it (E1 types run).",
+      }),
       author: author(),
     },
     quirks: [],
@@ -337,11 +357,14 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     world: worldRef("2"),
     parents: [],
     fields: {
-      ...COMMON,
+      ...without(COMMON, "isDraft"),
       title: spec("string", { requiredOnCreate: true }),
       world: ref("world", { requiredOnCreate: true }),
     },
-    quirks: ["The spec says the chronicle routes return metadata, not the chronicle's content."],
+    quirks: [
+      "No isDraft: ignored on create (E1 types run).",
+      "The spec says the chronicle routes return metadata, not the chronicle's content.",
+    ],
   }),
 
   image: worldType({
@@ -391,6 +414,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     description: "A collection of variables (values reused in articles).",
     path: "variablecollection",
     list: { path: "world/variablecollections", parentType: "world" },
+    altPaths: ["variable_collection"],
     world: worldRef("2"),
     parents: [],
     fields: {
@@ -400,8 +424,14 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       description: assumedBb(),
       prefix: spec("string"),
     },
+    verbs: ["get", "list", "update", "delete"],
+    refusals: {
+      create:
+        "Creating a variable collection is disabled: in the E1 types run, a collection created through the API could not be read back (403). Create it on the site.",
+    },
     quirks: [
-      "The spec says /variable_collection; the live API uses /variablecollection (from notes).",
+      "The spec says /variable_collection; the live API creates with /variablecollection (from notes, confirmed by the E1 types run).",
+      "E1 types run: PUT /variablecollection created a collection, then GET /variablecollection on it answered 403 access_denied. Which read route works is being checked.",
     ],
   }),
 
@@ -410,7 +440,11 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     description: "A variable: a key and a value in a variable collection.",
     path: "variable",
     granularities: ["0"],
-    list: { path: "variablecollection/variables", parentType: "variablecollection" },
+    list: {
+      path: "variablecollection/variables",
+      parentType: "variablecollection",
+      altPaths: ["variable_collection/variables"],
+    },
     parents: [parent("collection", "variablecollection", "0")],
     fields: {
       id: ro("string"),
@@ -443,7 +477,13 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       world: ref("world", { requiredOnCreate: true }),
       updateDate: ro("date"),
     },
-    quirks: ["The spec documents very few manuscript fields and no granularity."],
+    verbs: ["get", "list"],
+    apiVerbs: ["get", "list", "create", "update", "delete"],
+    refusals: manuscriptRefusals,
+    quirks: [
+      "The spec documents very few manuscript fields and no granularity.",
+      "E1 types run: the world sent on create was ignored on read-back. Read-only here; a manuscript is readable only if its world can be resolved.",
+    ],
   }),
 
   manuscript_version: manuscriptChild("manuscript_version", "A version of a manuscript.", {
@@ -456,7 +496,10 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     parents: [parent("version", "manuscript_version", "0")],
     fields: {
       version: ref("manuscript_version"),
-      type: spec("string"),
+      type: spec("string", {
+        requiredOnCreate: true,
+        note: "Required: World Anvil answers 422 without it (E1 types run).",
+      }),
       synopsis: spec("string"),
       image: image(),
     },
@@ -507,14 +550,13 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     backupGranularity: "0",
     verbs: [],
     parents: [],
-    fields: {
-      id: ro("string"),
-      title: ro("string"),
-      state: ro("string"),
-    },
+    // The E1 coverage run saw these keys on the references in timeline.eras (no dates).
+    fields: Object.fromEntries(
+      Object.entries(COMMON).map(([k, f]) => [k, { ...f, writable: false as const }]),
+    ),
     quirks: [
       "No API route: GET era and POST timeline/eras answer the HTML 404 page (owner's reads, 2026-11-28).",
-      "Eras appear only in timeline.eras at granularity 2, as references (id, title, state), without dates.",
+      "Eras appear only in timeline.eras at granularity 2, as references (id, title, state, isDraft, isWip, slug, tags, updateDate, subscribergroups…), without dates (E1 coverage run).",
     ],
   },
 
@@ -676,6 +718,12 @@ function manuscriptChild(
       updateDate: ro("date"),
       ...t.fields,
     },
-    quirks: ["The spec documents very few fields and no granularity for manuscript parts."],
+    verbs: ["get", "list"],
+    apiVerbs: ["get", "list", "create", "update", "delete"],
+    refusals: manuscriptRefusals,
+    quirks: [
+      "The spec documents very few fields and no granularity for manuscript parts.",
+      "E1 types run: the link to the parent was ignored on create. Read-only here; readable only if the chain to a world resolves.",
+    ],
   });
 }

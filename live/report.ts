@@ -40,6 +40,11 @@ export class LiveReport {
   private readonly hidden = new Set<string>();
 
   hide(...ids: string[]): void {
+    this.hideAll(ids);
+  }
+
+  /** Same as hide, for long lists (no spread: a list can hold 100,000+ ids). */
+  hideAll(ids: Iterable<string>): void {
     for (const id of ids) if (id) this.hidden.add(id);
   }
 

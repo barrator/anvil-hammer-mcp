@@ -111,7 +111,11 @@ const WORLD_LISTS = /^world\/[a-z_]+$/;
 const LIST_ROUTES = new Map(
   Object.values(REGISTRY)
     .filter((t) => t.list)
-    .map((t) => [t.list!.path, { type: t.path, parent: t.list!.parentType }]),
+    .flatMap((t) =>
+      [t.list!.path, ...(t.list!.altPaths ?? [])].map(
+        (p) => [p, { type: t.path, parent: t.list!.parentType }] as const,
+      ),
+    ),
 );
 const pathOf = (type: string) => REGISTRY[type]?.path ?? type;
 /** Shared lists with no parent (catalogs). */

@@ -110,6 +110,27 @@ describe("registry", () => {
     expect(REGISTRY.markertype!.list?.parentType).toBe("none");
   });
 
+  it("knows what the E1 live run found: required fields, read-only manuscripts, no API-made collections", () => {
+    expect(REGISTRY.note!.fields.content!.requiredOnCreate).toBe(true);
+    expect(REGISTRY.canvas!.fields.data!.requiredOnCreate).toBe(true);
+    expect(REGISTRY.manuscript_part!.fields.type!.requiredOnCreate).toBe(true);
+    for (const name of Object.keys(REGISTRY).filter((n) => n.startsWith("manuscript"))) {
+      expect(REGISTRY[name]!.verbs, name).toEqual(["get", "list"]);
+      expect(REGISTRY[name]!.refusals?.create, name).toMatch(/read-only/);
+    }
+    expect(REGISTRY.variablecollection!.verbs).not.toContain("create");
+    expect(Object.keys(REGISTRY.era!.fields)).toEqual(
+      expect.arrayContaining([
+        "isDraft",
+        "isWip",
+        "slug",
+        "tags",
+        "updateDate",
+        "subscribergroups",
+      ]),
+    );
+  });
+
   it("knows the quirks: images never created, eras without a route, notes typed by default", () => {
     expect(REGISTRY.image!.verbs).not.toContain("create");
     expect(REGISTRY.era!.verbs).toEqual([]);
@@ -225,8 +246,13 @@ describe("registry", () => {
   });
 
   it("has no draft or visibility fields where World Anvil has none", () => {
-    for (const name of ["timeline", "history", "category"])
+    for (const name of ["timeline", "history", "category", "chronicle"])
       expect(REGISTRY[name]!.fields, name).not.toHaveProperty("isDraft");
+    // Ignored on create in the E1 types run.
+    for (const name of ["notebook", "notesection", "blockfolder"]) {
+      expect(REGISTRY[name]!.fields, name).not.toHaveProperty("state");
+      expect(REGISTRY[name]!.fields, name).not.toHaveProperty("isDraft");
+    }
     expect(REGISTRY.subscribergroup!.fields).not.toHaveProperty("state");
     expect(REGISTRY.subscribergroup!.fields).not.toHaveProperty("isDraft");
   });

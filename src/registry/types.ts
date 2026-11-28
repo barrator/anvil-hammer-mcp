@@ -82,6 +82,8 @@ export interface ListRoute {
    * by the server). "none": a shared list with no parent (catalogs).
    */
   parentType: string;
+  /** Other spellings of the same route, tried by the live probes (the spec and the live API differ). */
+  altPaths?: string[];
 }
 
 export interface TemplateDef {
@@ -120,6 +122,10 @@ export interface TypeDef {
   verbs: Verb[];
   /** Verbs the API documents, when this server allows fewer (account and catalog types). */
   apiVerbs?: Verb[];
+  /** Why a verb is not allowed, when it is not obvious (shown in the refusal). */
+  refusals?: Partial<Record<Verb, string>>;
+  /** Other spellings of the element route (live probes, and cleanup when the first one fails). */
+  altPaths?: string[];
   /** Verbs confirmed by a live-test run (set from observed.ts only). */
   verifiedVerbs?: Verb[];
   /** "verified" once a live-test run observed this type in a real response (set from observed.ts only). */

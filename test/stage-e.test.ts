@@ -120,12 +120,51 @@ describe("new world types", () => {
     const { call, fake } = await connect();
     const r = await call("wa_create", {
       type: "note",
-      data: { title: "New invented note", notesection: { id: "notesection-edit-0001" } },
+      data: {
+        title: "New invented note",
+        notesection: { id: "notesection-edit-0001" },
+        content: "Invented note.",
+      },
     });
     expect(r.isError, r.text).toBe(false);
     const put = fake.calls.find((c) => c.method === "PUT")!;
     expect(put.path).toBe("note");
-    expect(put.body).toMatchObject({ type: "default", state: "private", isDraft: true });
+    expect(put.body).toMatchObject({
+      type: "default",
+      state: "private",
+      isDraft: true,
+      content: "[p]Invented note.[/p]",
+    });
+  });
+
+  it("refuses a create without the fields World Anvil requires, before sending", async () => {
+    const { call, fake } = await connect();
+    const n = await call("wa_create", {
+      type: "note",
+      data: { title: "X", notesection: { id: "notesection-edit-0001" } },
+    });
+    expect(n.text).toMatch(/a new note needs content\. Nothing was sent/);
+    const c = await call("wa_create", {
+      type: "canvas",
+      data: { title: "X", world: { id: EDIT_WORLD } },
+    });
+    expect(c.text).toMatch(/a new canvas needs data/);
+    expect(writes(fake.calls)).toHaveLength(0);
+  });
+
+  it("keeps manuscripts read-only and refuses creating a variable collection, with the reason", async () => {
+    const { call, fake } = await connect();
+    const m = await call("wa_create", {
+      type: "manuscript",
+      data: { title: "X", world: { id: EDIT_WORLD } },
+    });
+    expect(m.text).toMatch(/Manuscripts are read-only here: .*cannot be tied to a world reliably/);
+    const v = await call("wa_create", {
+      type: "variablecollection",
+      data: { title: "X", world: { id: EDIT_WORLD } },
+    });
+    expect(v.text).toMatch(/could not be read back \(403\)/);
+    expect(writes(fake.calls)).toHaveLength(0);
   });
 
   it("explains that eras have no route, and that images cannot be created", async () => {
@@ -395,5 +434,58 @@ describe("wa_describe", () => {
     expect(user.text).toContain('"scope": "account"');
     const article = await call("wa_describe", { type: "article" });
     expect(article.text).not.toMatch(/not verified by a live test yet/);
+  });
+});
+
+describe("list limits", () => {
+  const manySystems = (n: number) => {
+    const data = seedData();
+    data.extra.rpgsystem = Array.from({ length: n }, (_, i) => ({
+      id: `rpgsystem-${String(i).padStart(6, "0")}`,
+      title: `Invented System ${i}`,
+    }));
+    return data;
+  };
+
+  it("reads a shared list one page at a time, even when World Anvil ignores the page size", async () => {
+    const { call, fake } = await connect({
+      data: manySystems(1200),
+      fake: { ignoreLimit: ["rpgsystems"] },
+    });
+    const r = await call("wa_list", { type: "rpgsystem" });
+    expect(r.isError, r.text).toBe(false);
+    expect(fake.calls.filter((c) => c.path === "rpgsystems")).toHaveLength(1);
+    expect(r.text).toMatch(/One page from offset 0: 50 item\(s\) shown/);
+    expect(r.text).toMatch(/ignores the page size/);
+    expect(r.text).toMatch(/call again with offset=50/);
+    expect(r.text).toContain("Invented System 49");
+    expect(r.text).not.toContain('Invented System 50"');
+  });
+
+  it("pages a shared list with offset when World Anvil honours it", async () => {
+    const { call, fake } = await connect({ data: manySystems(120) });
+    const r = await call("wa_list", { type: "rpgsystem", offset: 100 });
+    expect(fake.calls.find((c) => c.path === "rpgsystems")!.body).toMatchObject({
+      offset: "100",
+      limit: "50",
+    });
+    expect(r.text).toMatch(/One page from offset 100: 20 item\(s\) shown/);
+    expect(r.text).not.toMatch(/call again with offset/);
+  });
+
+  it("stops walking a list when a page is bigger than asked for, and caps what it keeps", async () => {
+    const { WorldAnvilClient, MAX_LIST_ITEMS } = await import("../src/api/client.js");
+    const { createFakeWorldAnvil, FAKE_APP_KEY, FAKE_TOKEN } = await import("./helpers/fake-wa.js");
+    const fake = createFakeWorldAnvil(manySystems(MAX_LIST_ITEMS + 5), {
+      ignoreLimit: ["rpgsystems"],
+    });
+    const client = new WorldAnvilClient(
+      { appKey: FAKE_APP_KEY, authToken: FAKE_TOKEN },
+      { fetch: fake.fetch, minIntervalMs: 0 },
+    );
+    const r = await client.listAll("rpgsystems", undefined);
+    expect(fake.calls).toHaveLength(1);
+    expect(r.items).toHaveLength(MAX_LIST_ITEMS);
+    expect(r.complete).toBe(false);
   });
 });

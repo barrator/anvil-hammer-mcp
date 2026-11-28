@@ -58,6 +58,23 @@ export function routeResult(report: LiveReport, type: string, verb: string, resu
   obs.routes[verb] = result;
 }
 
+/** Try a read route that may differ from the registry's (route spelling probes); records the result. */
+export async function probeGet(
+  report: LiveReport,
+  client: WorldAnvilClient,
+  type: string,
+  path: string,
+  id: string,
+  granularity: string,
+) {
+  try {
+    await client.request<Json>("GET", path, { id, granularity });
+    routeResult(report, type, `get via /${path}`, "ok");
+  } catch (err) {
+    routeResult(report, type, `get via /${path}`, errorKind(err));
+  }
+}
+
 /** Read an element at every granularity of its type; records fields, kinds and the get route. */
 export async function readAllGranularities(
   report: LiveReport,
@@ -90,12 +107,16 @@ export async function listType(
 ): Promise<Json[]> {
   const def = REGISTRY[type]!;
   try {
-    const { items } = await client.listAll(def.list!.path, parentId);
+    // Shared catalogs can hold 100,000+ elements (rpgsystems, E1 run): one page only.
+    const { items } =
+      def.scope === "catalog"
+        ? await client.listOnePage(def.list!.path, parentId, 0)
+        : await client.listAll(def.list!.path, parentId);
     const obs = report.type(type);
     obs.listed += items.length;
-    obs.listFields = [
-      ...new Set([...obs.listFields, ...items.flatMap((i) => Object.keys(i))]),
-    ].sort();
+    const keys = new Set(obs.listFields);
+    for (const i of items) for (const k of Object.keys(i)) keys.add(k);
+    obs.listFields = [...keys].sort();
     routeResult(report, type, "list", "ok");
     return items;
   } catch (err) {

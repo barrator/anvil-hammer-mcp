@@ -94,6 +94,8 @@ function assertWritableType(def: TypeDef, verb: "create" | "update" | "delete") 
     throw new ToolError(
       `Refused: World Anvil has no route for ${def.name}; it can only be read inside its parent.`,
     );
+  const reason = def.refusals?.[verb];
+  if (!def.verbs.includes(verb) && reason) throw new ToolError(`Refused: ${reason}`);
   if (!def.verbs.includes(verb))
     throw new ToolError(
       verb === "create" && def.name === "image"
@@ -379,6 +381,18 @@ export async function createElement(
   assertCanWrite(ctx, worldId, "world", worldId, "write");
   checkLinkFields(def, template, input.linkFields);
   if ("world" in def.fields) body = { ...body, world: { id: worldId } };
+
+  // Fields World Anvil requires on create (spec, or a 422 seen live): refuse before sending.
+  if (!input.noDefaults) {
+    const missing = Object.entries(knownFields(def, template))
+      .filter(([, f]) => f.requiredOnCreate && f.writable !== false)
+      .map(([k]) => k)
+      .filter((k) => body[k] === undefined || body[k] === null || body[k] === "");
+    if (missing.length)
+      throw new ToolError(
+        `Refused: a new ${def.name} needs ${missing.join(", ")}. Nothing was sent.`,
+      );
+  }
 
   await checkReferences(ctx, state, def, body, worldId, template);
 

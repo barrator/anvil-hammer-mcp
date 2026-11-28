@@ -17,7 +17,14 @@ import { type Json, WorldAnvilClient } from "../src/api/client.js";
 import { loadSecrets } from "../src/config/secrets.js";
 import { REGISTRY, scopeOf } from "../src/registry/index.js";
 import { Ledger, createGuardedFetch, loadLiveConfig } from "./harness.js";
-import { idOf, listType, readAllGranularities } from "./observe.js";
+import {
+  errorKind,
+  idOf,
+  listType,
+  observeElement,
+  probeGet,
+  readAllGranularities,
+} from "./observe.js";
 import { LiveReport } from "./report.js";
 
 const REPORT_FILE = process.env.WA_LIVE_COVERAGE_REPORT ?? "live-coverage-report.json";
@@ -78,8 +85,10 @@ async function sample(type: string, items: Json[]) {
     await readAllGranularities(report, client, type, id);
   }
   found.set(type, [...(found.get(type) ?? []), ...ids.slice(0, PARENTS)]);
-  listedIds.set(type, [...(listedIds.get(type) ?? []), ...ids]);
-  report.hide(...ids);
+  // Only what is used later is kept and masked (shared lists are long, and their ids are public).
+  const kept = (listedIds.get(type) ?? []).concat(ids.slice(0, MAX_SHAPES));
+  listedIds.set(type, kept.slice(0, MAX_SHAPES));
+  report.hideAll(ids.slice(0, MAX_SHAPES));
 }
 
 describe("coverage probe: world elements", () => {
@@ -111,6 +120,12 @@ describe("coverage probe: world elements", () => {
     for (const id of (listedIds.get("timeline") ?? []).slice(0, MAX_SHAPES)) {
       const t = await client.request<Json>("GET", "timeline", { id, granularity: "2" });
       const eras = Array.isArray(t.eras) ? (t.eras as Json[]) : [];
+      // Eras have no route: their references in timelines are the only thing to observe.
+      for (const e of eras) {
+        const eid = idOf(e);
+        if (eid) report.hide(eid);
+        observeElement(report, "era", "2", e);
+      }
       if (eras.length) shapes.timelinesWithEras = (shapes.timelinesWithEras as number) + 1;
       shapes.eraKeys = [
         ...new Set([...(shapes.eraKeys as string[]), ...eras.flatMap((e) => Object.keys(e))]),
@@ -146,6 +161,29 @@ describe("coverage probe: world elements", () => {
       });
     }
     report.quirks.erasAndLanes = shapes;
+  });
+});
+
+describe("coverage probe: route spellings", () => {
+  it("tries both spellings of the variable collection read route", async () => {
+    // E1 types run: PUT /variablecollection created, GET /variablecollection answered 403.
+    const id = (listedIds.get("variablecollection") ?? [])[0];
+    if (!id) {
+      report.quirks.variableCollectionRoutes =
+        "no variable collection in the test world: not tried";
+      return;
+    }
+    for (const path of ["variablecollection", "variable_collection"])
+      await probeGet(report, client, "variablecollection", path, id, "2");
+    for (const path of ["variablecollection/variables", "variable_collection/variables"]) {
+      const obs = report.type("variable");
+      try {
+        await client.listOnePage(path, id, 0);
+        obs.routes = { ...obs.routes, [`list via /${path}`]: "ok" };
+      } catch (err) {
+        obs.routes = { ...obs.routes, [`list via /${path}`]: errorKind(err) };
+      }
+    }
   });
 });
 
