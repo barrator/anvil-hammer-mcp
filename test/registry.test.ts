@@ -261,7 +261,11 @@ describe("registry", () => {
       secret: ["cssClasses", "seeded"],
       marker: ["geoZ", "isDeleted", "type"],
       image: ["character"],
-      article: ["allowComments", "displaySidebar", "metaTitle", "views", "webhookUpdate"],
+      article: ["allowComments", "displaySidebar", "metaTitle", "orgchart", "views"],
+      notebook: ["activeNoteId", "coverSource", "editor", "metadata"],
+      notesection: ["editor"],
+      note: ["editor", "metadata"],
+      chronicle: ["almanac", "author", "description"],
     };
     for (const [type, names] of Object.entries(expected))
       for (const k of names)
@@ -276,9 +280,9 @@ describe("registry", () => {
         const f = REGISTRY.article!.fields[k]!;
         return f.writeRefusal === NOT_YET_WRITABLE;
       }),
-    ).toHaveLength(39);
-    // Template fields of templates not probed yet stay out of the generic article fields.
-    for (const k of ["ancestry", "descendants", "orgchart", "motto", "demonym"])
+    ).toHaveLength(40);
+    // Template fields (and ancestry, descendants: never on a plain article) stay out of the generic fields.
+    for (const k of ["ancestry", "descendants", "motto", "demonym"])
       expect(REGISTRY.article!.fields, k).not.toHaveProperty(k);
     for (const k of ["parsedCustom1", "parsedCustom5", "parsedDescription"])
       expect(REGISTRY.category!.fields[k]!.hidden, k).toBe(true);

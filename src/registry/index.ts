@@ -84,7 +84,7 @@ const CORE: Record<string, TypeDef> = {
       secrets: spec("refs", { refType: "secret" }),
       histories: spec("refs", { refType: "history" }),
       editURL: spec("string", { writable: false }),
-      // Seen in real responses (E1 coverage run), on every template: read-only until a live write.
+      // Seen in real responses (E1 coverage and types runs), on every template: read-only until a live write.
       allowComments: seen("boolean"),
       allowContentCopy: seen("boolean"),
       articleMetadata: seen("object"),
@@ -114,6 +114,9 @@ const CORE: Record<string, TypeDef> = {
       metaDescription: seen("string"),
       metaTitle: seen("string"),
       notificationDate: seen("date"),
+      orgchart: seen("string", {
+        note: "Seen on a plain article (E1 types run): a generic field. Read-only until a live write confirms it.",
+      }),
       passcodecta: seen("string"),
       prompt: seen("string"),
       seeded: seen("string"),

@@ -263,6 +263,11 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       cover: image(),
       campaign: ref("campaign"),
       author: author(),
+      // Seen in real responses (E1 types run): read-only until a live write.
+      activeNoteId: seen("string"),
+      coverSource: seen("string"),
+      editor: seen("string"),
+      metadata: seen("object"),
     },
     quirks: [
       VISIBILITY_READ_ONLY,
@@ -286,6 +291,8 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       isSelected: spec("integer"),
       notes: refs("note", { writable: false }),
       author: author(),
+      // Seen in real responses (E1 types run): read-only until a live write.
+      editor: seen("string"),
     },
     quirks: [VISIBILITY_READ_ONLY],
   }),
@@ -317,6 +324,9 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       article: ref("article"),
       world: world(),
       author: author(),
+      // Seen in real responses (E1 types run): read-only until a live write.
+      editor: seen("string"),
+      metadata: seen("object"),
     },
     createDefaults: { type: "default" },
     quirks: [
@@ -407,6 +417,10 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       ...without(COMMON, "isDraft"),
       title: spec("string", { requiredOnCreate: true }),
       world: ref("world", { requiredOnCreate: true }),
+      // Seen in real responses (E1 types run): read-only until a live write.
+      author: seen("ref", { refType: "user" }),
+      description: seen("string", { bbcode: true }),
+      almanac: seen("ref"),
     },
     quirks: [
       "No isDraft: ignored on create (E1 types run).",

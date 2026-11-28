@@ -31,18 +31,19 @@ export const bb = (extra: Partial<FieldDef> = {}) => spec("string", { bbcode: tr
 
 /** Why a field seen only in read responses is refused on write. */
 export const NOT_YET_WRITABLE =
-  "it has only been seen in read responses (E1 coverage run); it becomes writable once a live write confirms that World Anvil stores it.";
+  "it has only been seen in read responses (E1 live runs); it becomes writable only on a real need, once a live write test confirms that World Anvil stores it.";
 
 /**
- * Field name seen in a real read response (E1 coverage run), not in the spec:
+ * Field name seen in a real read response (E1 live runs), not in the spec:
  * kind inferred from the name, unverified, and read-only (a write that gives
- * it is refused) until a live write observes it.
+ * it is refused). Making one writable is done field by field, on a real need,
+ * with a live write test each time.
  */
 export const seen = (kind: FieldKind, extra: Partial<FieldDef> = {}): FieldDef =>
   probe(kind, {
     writable: false,
     writeRefusal: NOT_YET_WRITABLE,
-    note: "Seen in a real response (E1 coverage run); kind inferred from the name. Read-only until a live write confirms it.",
+    note: "Seen in a real response (E1 live runs); kind inferred from the name. Read-only until a live write confirms it.",
     ...extra,
   });
 
