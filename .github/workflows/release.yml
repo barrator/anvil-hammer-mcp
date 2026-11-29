@@ -122,8 +122,10 @@ jobs:
             404) echo "skip=false" >> "${GITHUB_OUTPUT}" ;;
             *) echo "Could not check npm for ${name}@${version} (HTTP ${code})." >&2; exit 1 ;;
           esac
+      # No install scripts in a job that can ask for the OIDC token: a dependency's
+      # script must not be able to request it. The build does not need them.
       - if: steps.published.outputs.skip != 'true'
-        run: npm ci
+        run: npm ci --ignore-scripts
       - if: steps.published.outputs.skip != 'true'
         run: npm run build
       - if: steps.published.outputs.skip != 'true'
@@ -132,7 +134,7 @@ jobs:
         if: steps.published.outputs.skip != 'true'
         run: |
           set +e
-          out="$(npm publish --access public --provenance 2>&1)"
+          out="$(npm publish --access public --provenance --ignore-scripts 2>&1)"
           code=$?
           printf '%s\n' "${out}"
           if [ "${code}" -ne 0 ]; then

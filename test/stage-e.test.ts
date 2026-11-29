@@ -302,6 +302,30 @@ describe("wa_upsert_secret", () => {
       state: "private",
       content: "[p]Only [b]players[/b] know.[/p]",
     });
+    // World Anvil does not store isDraft for secrets: nothing is sent, so no false warning.
+    expect(put.body).not.toHaveProperty("isDraft");
+    expect(r.text).not.toMatch(/did NOT store/);
+  });
+
+  it("refuses isDraft on a secret, with the reason, before sending", async () => {
+    const { call, fake } = await connect({ data: withGroupsAndTimelines() });
+    const r = await call("wa_create", {
+      type: "secret",
+      data: { title: "Invented secret", world: { id: EDIT_WORLD }, isDraft: true },
+    });
+    expect(r.text).toMatch(
+      /Refused: secret field "isDraft" cannot be written: World Anvil returns it but does not store the value sent.*Nothing was sent/,
+    );
+    expect(writes(fake.calls)).toHaveLength(0);
+  });
+
+  it("announces only the verbs this server allows for worlds", async () => {
+    const { call } = await connect();
+    const d = await call("wa_describe", { type: "world" });
+    const verbs = (JSON.parse(d.text.slice(d.text.indexOf("{"))) as { verbs: string[] }).verbs;
+    expect(verbs).toEqual(["get", "list", "update"]);
+    expect(REGISTRY.world!.refusals?.create).toMatch(/cannot be created through this server/);
+    expect(REGISTRY.world!.apiVerbs).toContain("delete");
   });
 
   it("refuses an article or a group of another world, before sending", async () => {

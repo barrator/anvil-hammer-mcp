@@ -9,6 +9,7 @@
 import {
   COMMON,
   bb,
+  ignoredWhenSent,
   notes,
   parent,
   ref,
@@ -31,19 +32,9 @@ const image = (extra: Partial<FieldDef> = {}) =>
   ref("image", { note: "Reference to an image already uploaded on World Anvil.", ...extra });
 /** Seen in the E1 types run (2026-11-28): sent on create, never stored. */
 /** Notebooks, note sections, block folders: state and isDraft are read back, but values sent are ignored. */
-const VISIBILITY_IGNORED =
-  "World Anvil returns it but does not store the value sent (E1 types runs); change it on the site.";
 const readOnlyVisibility = (): Record<string, FieldDef> => ({
-  state: spec("string", {
-    writable: false,
-    writeRefusal: VISIBILITY_IGNORED,
-    note: "Read only: World Anvil returns it but ignores the value sent (E1 types runs).",
-  }),
-  isDraft: spec("boolean", {
-    writable: false,
-    writeRefusal: VISIBILITY_IGNORED,
-    note: "Read only: World Anvil returns it but ignores the value sent (E1 types runs).",
-  }),
+  state: ignoredWhenSent("string", "E1 live tests"),
+  isDraft: ignoredWhenSent("boolean", "E1 live tests"),
 });
 const VISIBILITY_READ_ONLY =
   "state and isDraft come back on read (null on a new element), but the values sent are not stored (E1 types runs): read-only here, and a write that gives them is refused.";

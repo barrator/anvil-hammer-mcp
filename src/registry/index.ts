@@ -1,4 +1,17 @@
-import { COMMON, bb, notes, probe, ref, refs, ro, seen, spec, without, worldRef } from "./build.js";
+import {
+  COMMON,
+  bb,
+  ignoredWhenSent,
+  notes,
+  probe,
+  ref,
+  refs,
+  ro,
+  seen,
+  spec,
+  without,
+  worldRef,
+} from "./build.js";
 import { LIVE_OBSERVED, type ObservedKind } from "./observed.js";
 import { SPEC_TYPES } from "./spec-types.js";
 import { TEMPLATES } from "./templates.js";
@@ -13,7 +26,13 @@ const CORE: Record<string, TypeDef> = {
     defaultGranularity: "0",
     backupGranularity: "1",
     list: { path: "user/worlds", parentType: "user" },
-    verbs: ["get", "list", "create", "update", "delete"],
+    // The API can create and delete worlds; this server never does.
+    verbs: ["get", "list", "update"],
+    apiVerbs: ["get", "list", "create", "update", "delete"],
+    refusals: {
+      create: "worlds cannot be created through this server; create them on World Anvil.",
+      delete: "worlds cannot be deleted through this server; delete them on World Anvil.",
+    },
     parents: [],
     fields: {
       ...COMMON,
@@ -208,6 +227,7 @@ const CORE: Record<string, TypeDef> = {
     parents: [{ field: "article", type: "article", granularity: "2", status: "unverified" }],
     fields: {
       ...COMMON,
+      isDraft: ignoredWhenSent("boolean", "seen when creating secrets"),
       title: spec("string", { requiredOnCreate: true }),
       world: spec("ref", { refType: "world", requiredOnCreate: true }),
       content: bb(),
@@ -218,7 +238,9 @@ const CORE: Record<string, TypeDef> = {
       cssClasses: seen("string"),
       seeded: seen("string"),
     },
-    quirks: [],
+    quirks: [
+      "isDraft comes back, but the value sent is not stored (seen when creating secrets): read-only, nothing is sent by default, and a write that gives it is refused.",
+    ],
   },
 
   subscribergroup: {
