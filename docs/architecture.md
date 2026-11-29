@@ -151,7 +151,7 @@ A weekly GitHub Actions job downloads the official spec, compares it with the re
 |---|---|---|
 | `config` | Access levels, settings | Low |
 | `backups` | Element copies before modification | **High**: full world content, may include real people's names |
-| `index` | Search index, discovered-ID cache | **High** |
+| `index` | Search index (secrets' text included unless `WA_INDEX_SECRETS=false`), discovered-ID cache | **High** |
 | `logs` | Technical log, change journal | **High**: the journal keeps short values (titles, names) in clear |
 
 Sensitive volumes: permissions limited to the container user, configurable retention, encrypted off-host backup recommended, and a README note to include them in any privacy impact assessment (e.g. Québec's Law 25).

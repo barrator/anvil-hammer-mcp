@@ -27,8 +27,6 @@ export interface HttpConfig {
   oauthDir: string;
   logDir: string;
   logRetentionDays: number;
-  /** Optional: only checked by /healthz until stage F uses it. */
-  indexDir?: string;
   /** Hosts whose client metadata documents are accepted; empty disables CIMD. */
   cimdHosts: string[];
   /** Redirect URIs accepted from metadata-document clients. */
@@ -115,7 +113,6 @@ export function loadHttpConfig(env: Env = process.env): HttpConfig {
   for (const ip of trustedProxies)
     if (!isIP(ip)) throw new ConfigError(`WA_TRUSTED_PROXY: "${ip}" is not an IP address.`);
 
-  const indexDir = env.WA_INDEX_DIR?.trim();
   return {
     publicUrl: origin,
     publicHostname: hostname,
@@ -125,7 +122,6 @@ export function loadHttpConfig(env: Env = process.env): HttpConfig {
     oauthDir: resolveOauthDir(env),
     logDir: dir("WA_LOG_DIR", join(base, "logs")),
     logRetentionDays: intVar(env, "WA_LOG_RETENTION_DAYS", 1, 3650, DEFAULT_LOG_RETENTION_DAYS),
-    ...(indexDir ? { indexDir: resolve(indexDir) } : {}),
     cimdHosts,
     redirectUris,
     trustedProxies,

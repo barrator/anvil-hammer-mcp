@@ -52,7 +52,8 @@ export function dataDirs(config: Config, http: HttpConfig): Record<string, strin
     backups: config.backupDir,
     oauth: http.oauthDir,
     logs: http.logDir,
-    ...(http.indexDir ? { index: http.indexDir } : {}),
+    // ID cache and search index (WA_INDEX_DIR).
+    index: config.indexDir,
   };
 }
 

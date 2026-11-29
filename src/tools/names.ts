@@ -5,6 +5,7 @@ export const ALL_TOOLS = [
   "wa_get",
   "wa_list",
   "wa_list_articles",
+  "wa_search",
   "wa_create",
   "wa_update",
   "wa_create_article",
@@ -17,13 +18,14 @@ export const ALL_TOOLS = [
 
 export type ToolName = (typeof ALL_TOOLS)[number];
 
-/** Generic reads, the world and article lists, article writes and restore (docs/architecture.md §4). */
+/** Generic reads, the world and article lists, search, article writes and restore (docs/architecture.md §4). */
 export const ESSENTIAL_TOOLS: readonly ToolName[] = [
   "wa_describe",
   "wa_get",
   "wa_list",
   "wa_list_worlds",
   "wa_list_articles",
+  "wa_search",
   "wa_create_article",
   "wa_update_article",
   "wa_restore",

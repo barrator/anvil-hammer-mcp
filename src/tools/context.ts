@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { IdCache } from "../ids/cache.js";
+import type { SearchIndex } from "../search/index.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { type Json, WorldAnvilApiError, type WorldAnvilClient } from "../api/client.js";
 import type { AccessPolicy } from "../config/access.js";
@@ -14,6 +15,8 @@ export interface ToolContext {
   client: WorldAnvilClient;
   /** Discovered-ID cache, shared by every session of this installation. */
   ids: IdCache;
+  /** Search index, shared by every session (one file per world). */
+  search: SearchIndex;
   access: AccessPolicy;
   resolver: WorldResolver;
   sessions: SessionStore;

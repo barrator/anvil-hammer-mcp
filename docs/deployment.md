@@ -42,7 +42,7 @@ sudo nano .env
 - `WA_PUBLIC_URL`: the public https address, origin only, for example `https://wa.203-0-113-7.sslip.io`. The MCP URL for Claude is this address followed by `/mcp`.
 - `ANVIL_HAMMER_VERSION`: the image version to run, a release tag without the `v` (for example `1.0.0`).
 - `WA_HTTP_PORT`: the port on `127.0.0.1` where the reverse proxy reaches the gateway (default 8080). Pick a free one if 8080 is taken.
-- Memory and CPU limits (defaults: 256 MB and 1 CPU for the server, 64 MB and half a CPU for the gateway), retention periods, `WA_MAX_WRITES_PER_HOUR` (writes sent to World Anvil in any hour, all sessions together; default 60), and `WA_ENABLE_DELETE` (keep `false` unless you need deletion).
+- Memory and CPU limits (defaults: 256 MB and 1 CPU for the server, 64 MB and half a CPU for the gateway), retention periods, `WA_MAX_WRITES_PER_HOUR` (writes sent to World Anvil in any hour, all sessions together; default 60), `WA_INDEX_SECRETS` (`false` keeps secrets out of the search index; by default their text is stored in clear in `data/index`), and `WA_ENABLE_DELETE` (keep `false` unless you need deletion).
 
 `.env` holds no secret. The two internal networks use `10.213.70.0/29` and `10.213.71.0/29`. If they collide with networks on your host, change them in `docker-compose.yml` **and** the matching addresses in `gateway/nginx.conf`.
 
@@ -197,9 +197,9 @@ Several folders hold personal or sensitive information. Limit access to the VPS,
 | Folder | Content | Sensitivity |
 |---|---|---|
 | `data/backups` | A full copy of every element before it was modified (90 days by default) | **High**: world content, may include real people's names |
-| `data/index` | The discovered-ID cache (`ids.json`): type names (organization, location…), their IDs, and which articles were read to learn them with their modification dates; no content. Later also a search index | Low for now; **high** once the search index is there |
+| `data/index` | Search index (`search/<world>.json`): titles, tags and text of the articles, secrets and timeline events of the worlds searched, **including the text of secrets, in clear, unless `WA_INDEX_SECRETS=false`**. Deleted for a world that becomes blocked (at startup) or after 90 days without a refresh (`WA_INDEX_RETENTION_DAYS`). Also the discovered-ID cache (`ids.json`): type names and IDs, which articles were read to learn them, no content | **High**: world content, secrets included by default |
 | `data/logs` | Technical log: tool, world ID, element ID, duration, result; authentication events **with the client IP address** (180 days by default, `WA_LOG_RETENTION_DAYS`). Change journal: every write sent, with each field before and after; values of 200 characters or less **in clear**, longer texts as a length and a short hash only ([format](journal.md); 180 days by default, `WA_JOURNAL_RETENTION_DAYS`). Never keys | **High**: the journal holds titles, names and short fields of your worlds; IP addresses are personal information |
 | `data/config` | Access levels, pre-registered clients, hashes of refresh tokens | Low to medium |
 | `secrets/` | World Anvil keys and the passphrase hash | **High** |
 
-Retention runs inside the server: technical log files older than their retention period are deleted daily, change journal files at startup and when the day changes, and old backups each time a new backup is written.
+Retention runs inside the server: technical log files older than their retention period are deleted daily, change journal files and search indexes at startup and when the day changes, and old backups each time a new backup is written.

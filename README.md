@@ -103,26 +103,29 @@ Before the first real change, I suggest working in a test world, and asking for 
 
 The assistant gets these tools. It picks them itself; you just ask in plain language.
 
-| Tool                       | Purpose                                                                                             |
-| -------------------------- | --------------------------------------------------------------------------------------------------- |
-| `wa_list_worlds`           | Your worlds, with the access level this server grants for each. Blocked worlds are hidden.          |
-| `wa_describe`              | Element types, their fields (tested against the real API or not) and known quirks.                  |
-| `wa_get`                   | Read one element by type and ID.                                                                    |
-| `wa_list`                  | List every element of a type in a world.                                                            |
-| `wa_list_articles`         | A world's articles, filtered by category, template or tag.                                          |
-| `wa_create_article`        | Create an article of a template (person, organization, settlement, rank…), with links and category. |
-| `wa_update_article`        | Update only the given fields of an article, checked against its template.                           |
-| `wa_create`, `wa_update`   | Create or update any other kind of element.                                                         |
-| `wa_upsert_secret`         | Create or update a secret, attached to an article, optionally restricted to subscriber groups.      |
-| `wa_upsert_timeline_event` | Create or update a dated timeline event, linked to articles, with its column on parallel timelines. |
-| `wa_restore`               | List an element's backups, or put it back as it was.                                                |
-| `wa_delete`                | Delete an element. Not offered at all unless `WA_ENABLE_DELETE=true`.                               |
+| Tool                       | Purpose                                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `wa_list_worlds`           | Your worlds, with the access level this server grants for each. Blocked worlds are hidden.            |
+| `wa_describe`              | Element types, their fields (tested against the real API or not) and known quirks.                    |
+| `wa_get`                   | Read one element by type and ID.                                                                      |
+| `wa_list`                  | List every element of a type in a world.                                                              |
+| `wa_list_articles`         | A world's articles, filtered by category, template or tag.                                            |
+| `wa_search`                | Find words in the titles, tags and text of articles, secrets and timeline events, from a local index. |
+| `wa_create_article`        | Create an article of a template (person, organization, settlement, rank…), with links and category.   |
+| `wa_update_article`        | Update only the given fields of an article, checked against its template.                             |
+| `wa_create`, `wa_update`   | Create or update any other kind of element.                                                           |
+| `wa_upsert_secret`         | Create or update a secret, attached to an article, optionally restricted to subscriber groups.        |
+| `wa_upsert_timeline_event` | Create or update a dated timeline event, linked to articles, with its column on parallel timelines.   |
+| `wa_restore`               | List an element's backups, or put it back as it was.                                                  |
+| `wa_delete`                | Delete an element. Not offered at all unless `WA_ENABLE_DELETE=true`.                                 |
 
 The server knows every kind of element in the World Anvil API: worlds, articles and their templates, categories, secrets, subscriber groups, timelines and their events, maps, layers and markers, notebooks and notes, statblocks, variables, canvases, chronicles, images and manuscripts. The API is still in beta and its documentation is incomplete, so I test the server against a real test world. A type or field seen in a real response there is marked as verified; the others are marked unverified, and the assistant can see which is which through `wa_describe`. The fields of each article template are listed in [docs/templates.md](docs/templates.md).
 
 Some values in World Anvil are internal IDs that no route lists, such as the type of an organization ("Family", "Guild, Professional") or of a location ("Capital"). The server learns them from what it reads, keeps them in a small cache, and lets the assistant use them by name: it turns "Family" into the right ID before writing. If a name is unknown, the write is refused, and the message explains how to teach it: set that type once in the World Anvil editor, then let the assistant read the article, or ask it to learn the types of your worlds (`wa_describe` with `learn_ids`). No list of these IDs comes with the project; each installation learns its own.
 
-By default the assistant sees twelve tools, thirteen when delete is enabled. If that is too many for your client, `WA_TOOLS=essential` keeps eight: `wa_describe`, `wa_get`, `wa_list`, `wa_list_worlds`, `wa_list_articles`, `wa_create_article`, `wa_update_article` and `wa_restore`. You can also give a comma-separated list of tool names.
+Search works from a local index, one file per world, so that a question does not cost hundreds of calls to World Anvil. The assistant builds it on request (`refresh: true`), about 40 elements per call, and refreshes it the same way: only new or changed elements are read again. The server's own writes update it at once; changes made on the site appear after the next refresh, and every result says how old the index is. A world the server may not read is never indexed or searched.
+
+By default the assistant sees thirteen tools, fourteen when delete is enabled. If that is too many for your client, `WA_TOOLS=essential` keeps nine: `wa_describe`, `wa_get`, `wa_list`, `wa_list_worlds`, `wa_list_articles`, `wa_search`, `wa_create_article`, `wa_update_article` and `wa_restore`. You can also give a comma-separated list of tool names.
 
 ## What it does not do
 
@@ -170,21 +173,23 @@ To add to an existing text, the assistant uses `append`: it adds at the end of a
 
 On your computer, the server is configured with these environment variables. The keys are best given as files.
 
-| Variable                      | Purpose                                                                                                                       |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `WA_APP_KEY_FILE`             | Path to the file holding the application key. Recommended.                                                                    |
-| `WA_AUTH_TOKEN_FILE`          | Path to the file holding the user token. Recommended.                                                                         |
-| `WA_APP_KEY`, `WA_AUTH_TOKEN` | The keys themselves. Accepted on your computer only, and less safe: environment variables leak more easily.                   |
-| `WA_ACCESS_FILE`              | Optional JSON file of per-world access levels (see step 3).                                                                   |
-| `WA_TOOLS`                    | `full` (default), `essential`, or a comma-separated list of tool names.                                                       |
-| `WA_MAX_RESPONSE_CHARS`       | Maximum size of a tool answer, in characters. Default 25000.                                                                  |
-| `WA_BACKUP_DIR`               | Backups folder. Default `$XDG_DATA_HOME/anvil-hammer-mcp/backups`, or `~/.local/share/anvil-hammer-mcp/backups`.              |
-| `WA_BACKUP_RETENTION_DAYS`    | How long backups are kept. Default 90 days.                                                                                   |
-| `WA_INDEX_DIR`                | Index folder (learned type IDs). Default `$XDG_DATA_HOME/anvil-hammer-mcp/index`, or `~/.local/share/anvil-hammer-mcp/index`. |
-| `WA_LOG_DIR`                  | Folder of the change journal. Default `$XDG_DATA_HOME/anvil-hammer-mcp/logs`, or `~/.local/share/anvil-hammer-mcp/logs`.      |
-| `WA_JOURNAL_RETENTION_DAYS`   | How long the change journal is kept. Default 180 days.                                                                        |
-| `WA_MAX_WRITES_PER_HOUR`      | Writes sent to World Anvil in any hour, at most. Default 60.                                                                  |
-| `WA_ENABLE_DELETE`            | `true` offers `wa_delete`. Default `false`.                                                                                   |
+| Variable                      | Purpose                                                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WA_APP_KEY_FILE`             | Path to the file holding the application key. Recommended.                                                                                  |
+| `WA_AUTH_TOKEN_FILE`          | Path to the file holding the user token. Recommended.                                                                                       |
+| `WA_APP_KEY`, `WA_AUTH_TOKEN` | The keys themselves. Accepted on your computer only, and less safe: environment variables leak more easily.                                 |
+| `WA_ACCESS_FILE`              | Optional JSON file of per-world access levels (see step 3).                                                                                 |
+| `WA_TOOLS`                    | `full` (default), `essential`, or a comma-separated list of tool names.                                                                     |
+| `WA_MAX_RESPONSE_CHARS`       | Maximum size of a tool answer, in characters. Default 25000.                                                                                |
+| `WA_BACKUP_DIR`               | Backups folder. Default `$XDG_DATA_HOME/anvil-hammer-mcp/backups`, or `~/.local/share/anvil-hammer-mcp/backups`.                            |
+| `WA_BACKUP_RETENTION_DAYS`    | How long backups are kept. Default 90 days.                                                                                                 |
+| `WA_INDEX_DIR`                | Index folder (learned type IDs, search index). Default `$XDG_DATA_HOME/anvil-hammer-mcp/index`, or `~/.local/share/anvil-hammer-mcp/index`. |
+| `WA_INDEX_SECRETS`            | `false` keeps secrets out of the search index. Default `true`: their text is stored in clear in the index folder.                           |
+| `WA_INDEX_RETENTION_DAYS`     | A world's search index not refreshed for this long is deleted. Default 90 days.                                                             |
+| `WA_LOG_DIR`                  | Folder of the change journal. Default `$XDG_DATA_HOME/anvil-hammer-mcp/logs`, or `~/.local/share/anvil-hammer-mcp/logs`.                    |
+| `WA_JOURNAL_RETENTION_DAYS`   | How long the change journal is kept. Default 180 days.                                                                                      |
+| `WA_MAX_WRITES_PER_HOUR`      | Writes sent to World Anvil in any hour, at most. Default 60.                                                                                |
+| `WA_ENABLE_DELETE`            | `true` offers `wa_delete`. Default `false`.                                                                                                 |
 
 The hosted mode reads its keys from files only and has its own settings (public address, passphrase, port, sign-in and log folders); they are in [docs/deployment.md](docs/deployment.md) and `deploy/env.example`. The server's commands are listed by `anvil-hammer-mcp --help`: `http` starts the hosted mode, `hash-passphrase`, `add-client` and `revoke-all` manage sign-in, `check` tests the World Anvil connection, and `egress-check` shows what the machine can reach.
 
@@ -194,7 +199,7 @@ The backups are the most sensitive part: they are full copies of your elements, 
 
 The change journal is just as sensitive: it records every write, with short values (titles, names, short fields) in clear, and long texts only as a length and a fingerprint. It is kept 180 days by default, in files readable only by you.
 
-The index folder holds the learned type IDs: the names of the types, their IDs, and which articles were read to learn them, with their last modification date. It holds no content. Deleting it is harmless; the server learns again as it reads.
+The index folder is just as sensitive once you use search. The search index holds the titles, tags and text of the articles, secrets and timeline events of each world you searched, **including the text of your secrets, in clear on disk, unless you set `WA_INDEX_SECRETS=false`**. With that setting, secrets are never indexed, and those already in the index are removed at the next start. A world's index is deleted when the world becomes blocked (at the next start) or after 90 days without a refresh (`WA_INDEX_RETENTION_DAYS`). The same folder holds the learned type IDs: their names, their IDs, and which articles were read to learn them, with their last modification date. Deleting the folder, or one world's file in `search/`, is harmless: the server rebuilds the index on request and learns the types again as it reads.
 
 The hosted mode keeps a little more: a technical log of tool calls and sign-ins, kept 180 days, which holds world and element IDs and the IP address of each sign-in (never content or keys); the hashes of the sign-in tokens; and your keys, as files. [docs/deployment.md](docs/deployment.md) lists every folder, how sensitive it is, and how to back it up encrypted.
 

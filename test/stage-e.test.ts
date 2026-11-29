@@ -502,9 +502,9 @@ describe("tool groups (WA_TOOLS)", () => {
     return (await client.listTools()).tools.map((t) => t.name).sort();
   };
 
-  it("full exposes every tool (delete only when enabled); essential exposes 8", async () => {
-    expect(await names(undefined)).toHaveLength(12);
-    expect(await names(undefined, true)).toHaveLength(13);
+  it("full exposes every tool (delete only when enabled); essential exposes 9", async () => {
+    expect(await names(undefined)).toHaveLength(13);
+    expect(await names(undefined, true)).toHaveLength(14);
     const essential = await names(parseTools("essential", false));
     expect(essential).toEqual(
       [
@@ -515,6 +515,7 @@ describe("tool groups (WA_TOOLS)", () => {
         "wa_list_articles",
         "wa_list_worlds",
         "wa_restore",
+        "wa_search",
         "wa_update_article",
       ].sort(),
     );
