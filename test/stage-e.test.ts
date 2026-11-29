@@ -319,6 +319,32 @@ describe("wa_upsert_secret", () => {
     expect(writes(fake.calls)).toHaveLength(0);
   });
 
+  it("sends no isDraft for a new marker, and refuses it on a map, before sending", async () => {
+    const data = seedData();
+    data.extra.map = [
+      { id: "map-edit-0001", title: "Invented Map", world: { id: EDIT_WORLD }, isDraft: null },
+    ];
+    const { call, fake } = await connect({ data });
+    const m = await call("wa_create", {
+      type: "marker",
+      data: { title: "Invented marker", map: { id: "map-edit-0001" }, world: { id: EDIT_WORLD } },
+    });
+    expect(m.isError, m.text).toBe(false);
+    const put = fake.calls.find((c) => c.method === "PUT")!;
+    expect(put.path).toBe("marker");
+    expect(put.body).not.toHaveProperty("isDraft");
+    await call("wa_get", { type: "map", id: "map-edit-0001" });
+    const u = await call("wa_update", {
+      type: "map",
+      id: "map-edit-0001",
+      data: { isDraft: true },
+    });
+    expect(u.text).toMatch(
+      /Refused: map field "isDraft" cannot be written: .*no live write has shown/,
+    );
+    expect(fake.calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
+  });
+
   it("announces only the verbs this server allows for worlds", async () => {
     const { call } = await connect();
     const d = await call("wa_describe", { type: "world" });

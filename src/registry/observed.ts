@@ -529,7 +529,7 @@ export const LIVE_OBSERVED: Record<string, Observation> = {
       "url",
       "world",
     ],
-    // E1 coverage run (kinds, get/list).
+    // E1 coverage run (kinds, get/list); owner's 1.0 check (2026-11-29): created with wa_upsert_secret, deleted with wa_delete.
     kinds: {
       article: "ref",
       author: "ref",
@@ -548,7 +548,7 @@ export const LIVE_OBSERVED: Record<string, Observation> = {
       url: "string",
       world: "ref",
     },
-    verbs: ["get", "list"],
+    verbs: ["get", "list", "create", "delete"],
     worldLink: true, // from granularity 2
     parentLinks: ["article"], // from granularity 2
   },

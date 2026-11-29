@@ -320,6 +320,17 @@ describe("registry", () => {
     // Ignored on create in the E1 types runs.
     expect(REGISTRY.note!.fields).not.toHaveProperty("state");
     expect(REGISTRY.note!.fields).not.toHaveProperty("isDraft");
+    // Secrets (owner's check), maps and markers (always empty, never confirmed by a write):
+    // isDraft is read-only, never sent by default, refused on write.
+    for (const name of ["secret", "map", "marker"])
+      expect(REGISTRY[name]!.fields.isDraft, name).toMatchObject({
+        writable: false,
+        writeRefusal: expect.any(String),
+      });
+    expect(REGISTRY.map!.fields.isDraft!.writeRefusal).toMatch(/no live write has shown/);
+    // Layers, marker groups and blocks: never observed, unchanged.
+    for (const name of ["layer", "markergroup", "block"])
+      expect(REGISTRY[name]!.fields.isDraft?.writable, name).not.toBe(false);
     // Returned on read but not stored when sent (E1 types runs): read-only, refused on write.
     for (const name of ["notebook", "notesection", "blockfolder"])
       for (const k of ["state", "isDraft"])

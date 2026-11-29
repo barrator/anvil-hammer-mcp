@@ -10,6 +10,7 @@ import {
   COMMON,
   bb,
   ignoredWhenSent,
+  neverConfirmedStored,
   notes,
   parent,
   ref,
@@ -75,6 +76,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     parents: [],
     fields: {
       ...COMMON,
+      isDraft: neverConfirmedStored("boolean", "map"),
       title: spec("string", { requiredOnCreate: true }),
       world: ref("world", { requiredOnCreate: true }),
       image: image({ requiredOnCreate: true }),
@@ -98,6 +100,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       markers: refs("marker", { writable: false }),
     },
     quirks: [
+      "isDraft comes back empty on every real map read so far (E1 coverage run) and no write confirmed it is stored: read-only, nothing is sent by default, and a write that gives it is refused.",
       "A map needs an image already uploaded on the site; the API cannot upload images (from notes).",
     ],
   }),
@@ -150,6 +153,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     parents: [parent("map", "map", "2"), parent("group", "markergroup", "2")],
     fields: {
       ...COMMON,
+      isDraft: neverConfirmedStored("boolean", "marker"),
       title: spec("string", { requiredOnCreate: true }),
       map: ref("map", { requiredOnCreate: true }),
       world: world(),
@@ -188,7 +192,10 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       targetCategory: ref("category"),
       targetHistoricalEntry: ref("history"),
     },
-    quirks: ["Markers are also listed per marker group (markergroup/markers)."],
+    quirks: [
+      "isDraft comes back empty on every real marker read so far (E1 coverage run) and no write confirmed it is stored: read-only, nothing is sent by default, and a write that gives it is refused.",
+      "Markers are also listed per marker group (markergroup/markers).",
+    ],
   }),
 
   markertype: {
