@@ -27,6 +27,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     access: parseAccessConfig(ACCESS_JSON),
     maxResponseChars: 25_000,
     backupDir: mkdtempSync(join(tmpdir(), "ahm-backups-")),
+    indexDir: mkdtempSync(join(tmpdir(), "ahm-index-")),
     backupRetentionDays: 90,
     enableDelete: false,
     ...overrides,

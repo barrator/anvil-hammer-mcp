@@ -75,6 +75,7 @@ beforeAll(async () => {
     access: new AccessPolicy(new Map([[testWorldId, "edit_only"]])),
     maxResponseChars: DEFAULT_MAX_RESPONSE_CHARS,
     backupDir,
+    indexDir: mkdtempSync(join(tmpdir(), "ahm-live-index-")),
     backupRetentionDays: 1,
     enableDelete: false,
   };

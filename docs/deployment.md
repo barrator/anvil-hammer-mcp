@@ -197,7 +197,7 @@ Several folders hold personal or sensitive information. Limit access to the VPS,
 | Folder | Content | Sensitivity |
 |---|---|---|
 | `data/backups` | A full copy of every element before it was modified (90 days by default) | **High**: world content, may include real people's names |
-| `data/index` | Empty for now; later a search index and an ID cache | **High** |
+| `data/index` | The discovered-ID cache (`ids.json`): type names (organization, location…), their IDs, and which articles were read to learn them with their modification dates; no content. Later also a search index | Low for now; **high** once the search index is there |
 | `data/logs` | Technical log: tool, world ID, element ID, duration, result; authentication events **with the client IP address** (180 days by default, `WA_LOG_RETENTION_DAYS`). Never content or keys | Medium: IP addresses are personal information |
 | `data/config` | Access levels, pre-registered clients, hashes of refresh tokens | Low to medium |
 | `secrets/` | World Anvil keys and the passphrase hash | **High** |

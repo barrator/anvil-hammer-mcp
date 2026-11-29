@@ -14,6 +14,7 @@ import { type SessionState, normalizeUpdateDate } from "../session.js";
 import { type ToolContext, ToolError, notFound } from "../tools/context.js";
 import { type Backup, BackupError } from "./backups.js";
 import { type TextOptions, mentionTargetType, newMentions, prepareText } from "./text.js";
+import { learnFrom, resolveInternalNames } from "../ids/resolve.js";
 import {
   type Comparison,
   ValidationError,
@@ -295,6 +296,7 @@ async function readBack(
   });
   state.rememberRead(def.name, id, after);
   state.worlds.set(`${def.name}:${id}`, worldId);
+  learnFrom(ctx.ids, def.name, after);
   return after;
 }
 
@@ -349,14 +351,17 @@ export async function createElement(
   const template =
     typeof input.body.templateType === "string" ? input.body.templateType : undefined;
   let validated;
+  // An internal ID given by name (an organization's type…) becomes the learned ID.
+  const named = resolveInternalNames(ctx.ids, def, template, input.body);
   try {
-    validated = validateFields(def, input.body, {
+    validated = validateFields(def, named.body, {
       template,
       strictTemplates: input.strictTemplates,
     });
   } catch (err) {
     asToolError(err);
   }
+  validated.warnings.push(...named.notes);
   const text = prepareText(def, template, validated.body, undefined, {
     textFormat: input.text?.textFormat ?? "bbcode",
   });
@@ -459,15 +464,21 @@ export async function updateElement(
 
   const template = typeof current.templateType === "string" ? current.templateType : undefined;
   checkLinkFields(def, template, input.linkFields);
+  // Names of internal IDs are resolved, except when restoring (a backup holds IDs).
+  const named =
+    input.reason === "restore"
+      ? { body: input.body, notes: [] }
+      : resolveInternalNames(ctx.ids, def, template, input.body);
   let validated;
   try {
-    validated = validateFields(def, input.body, {
+    validated = validateFields(def, named.body, {
       template,
       strictTemplates: input.strictTemplates,
     });
   } catch (err) {
     asToolError(err);
   }
+  validated.warnings.push(...named.notes);
   const text = prepareText(def, template, { ...validated.body }, current, {
     textFormat: input.text?.textFormat ?? "bbcode",
     replaceFields: input.text?.replaceFields,

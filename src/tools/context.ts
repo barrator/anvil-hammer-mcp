@@ -1,3 +1,4 @@
+import type { IdCache } from "../ids/cache.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { type Json, WorldAnvilApiError, type WorldAnvilClient } from "../api/client.js";
 import type { AccessPolicy } from "../config/access.js";
@@ -10,6 +11,8 @@ import type { SessionState, SessionStore } from "../session.js";
 
 export interface ToolContext {
   client: WorldAnvilClient;
+  /** Discovered-ID cache, shared by every session of this installation. */
+  ids: IdCache;
   access: AccessPolicy;
   resolver: WorldResolver;
   sessions: SessionStore;

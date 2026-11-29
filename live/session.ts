@@ -32,6 +32,8 @@ export interface LiveSession {
   /** MCP-TEST-<timestamp>- prefix for this run's titles. */
   tag: string;
   backupDir: string;
+  /** The server's index folder for this run (discovered-ID cache), temporary. */
+  indexDir: string;
 }
 
 export async function openLiveSession(): Promise<LiveSession> {
@@ -47,11 +49,13 @@ export async function openLiveSession(): Promise<LiveSession> {
     readOnly: false,
   });
   const backupDir = mkdtempSync(join(tmpdir(), "ahm-live-e-"));
+  const indexDir = mkdtempSync(join(tmpdir(), "ahm-live-index-"));
   const config: Config = {
     secrets,
     access: new AccessPolicy(new Map([[live.testWorldId, "full_edit"]])),
     maxResponseChars: DEFAULT_MAX_RESPONSE_CHARS,
     backupDir,
+    indexDir,
     backupRetentionDays: 1,
     enableDelete: true,
   };
@@ -74,6 +78,7 @@ export async function openLiveSession(): Promise<LiveSession> {
     call,
     tag: `${TEST_PREFIX}${new Date().toISOString().replace(/\D/g, "").slice(0, 12)}-`,
     backupDir,
+    indexDir,
   };
 }
 

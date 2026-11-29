@@ -355,6 +355,9 @@ export function createFakeWorldAnvil(data: FakeData = seedData(), options: FakeO
   const stamp = () => date(`2026-09-${String(1 + (clock++ % 28)).padStart(2, "0")}`);
   const noDate = new Set(options.noUpdateDate ?? []);
 
+  // Like World Anvil: a list entry has no templateType (the template is in entityClass).
+  const listEntry = (el: Json): Json =>
+    Object.fromEntries(Object.entries(el).filter(([k]) => k !== "templateType"));
   const shape = (el: Json, granularity: number): Json => {
     const out: Json = {};
     for (const [k, v] of Object.entries(el)) {
@@ -453,10 +456,10 @@ export function createFakeWorldAnvil(data: FakeData = seedData(), options: FakeO
       }
       if (!list) return htmlNotFound();
       if (options.ignoreLimit?.includes(path))
-        return json({ success: true, entities: list.map((e) => shape(e, -1)) });
+        return json({ success: true, entities: list.map((e) => listEntry(shape(e, -1))) });
       return json({
         success: true,
-        entities: list.slice(offset, offset + limit).map((e) => shape(e, -1)),
+        entities: list.slice(offset, offset + limit).map((e) => listEntry(shape(e, -1))),
       });
     }
 

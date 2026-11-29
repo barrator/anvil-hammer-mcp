@@ -44,6 +44,7 @@ async function mcp(access: AccessPolicy) {
     access,
     maxResponseChars: DEFAULT_MAX_RESPONSE_CHARS,
     backupDir: mkdtempSync(join(tmpdir(), "ahm-live-read-")),
+    indexDir: mkdtempSync(join(tmpdir(), "ahm-live-index-")),
     backupRetentionDays: 1,
     enableDelete: false,
   };

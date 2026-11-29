@@ -48,6 +48,7 @@
     "test:live:coverage": "vitest run --config vitest.live.config.ts live/coverage.live.test.ts",
     "test:live:timeline": "vitest run --config vitest.live.config.ts live/timeline.live.test.ts",
     "test:live:types": "vitest run --config vitest.live.config.ts live/types.live.test.ts",
+    "test:live:ids": "vitest run --config vitest.live.config.ts live/ids.live.test.ts",
     "check:package": "node scripts/check-package.mjs",
     "docs:templates": "WA_WRITE_TEMPLATES_DOC=1 vitest run test/templates-doc.test.ts",
     "privacy-scan": "node scripts/privacy-scan.mjs"
