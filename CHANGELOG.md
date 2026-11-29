@@ -11,8 +11,11 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Write cap: at most 60 writes sent to World Anvil in any hour, all sessions together, restores and deletes included (`WA_MAX_WRITES_PER_HOUR`). Beyond it, the server refuses and says when the next write is possible. The count survives a restart.
 - Change journal: one JSON line per write sent, in the logs folder (`WA_LOG_DIR`, now used in local mode too), kept 180 days (`WA_JOURNAL_RETENTION_DAYS`). Short values are kept whole; long texts only as a length, a short hash and the characters added and removed. A write is refused before sending if the journal cannot be written. Format in `docs/journal.md`.
 
+- `wa_search`: finds words in the titles, tags and text of articles, secrets and timeline events, ignoring case and accents, from a local index of each world (`WA_INDEX_DIR`). `refresh: true` builds or refreshes it, about 40 elements per call; the server's own writes update it at once; results give the index's age. A world the server may not read is never indexed or searched, and its index is deleted at startup. Secrets are indexed unless `WA_INDEX_SECRETS=false`: their text is otherwise stored in clear in the index folder. An index not refreshed for 90 days is deleted (`WA_INDEX_RETENTION_DAYS`). `wa_search` is in the `essential` group, which now has nine tools.
+
 ### Changed
 
+- The index folder is now highly sensitive once search is used: it holds world content, secrets included by default.
 - The logs folder is now as sensitive as the backups: the change journal keeps short values (titles, names) in clear.
 - The image also gets the `latest` tag, which follows the most recent stable release (it already did by default; it is now intended). Deployments should still pin a version.
 - The release workflow leaves alone a GitHub release that already exists for the tag, instead of failing.

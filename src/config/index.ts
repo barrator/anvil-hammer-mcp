@@ -7,6 +7,7 @@ import { loadSecrets, type Secrets } from "./secrets.js";
 import { ALL_TOOLS, ESSENTIAL_TOOLS } from "../tools/names.js";
 import { DEFAULT_MAX_WRITES_PER_HOUR } from "../write/cap.js";
 import { DEFAULT_JOURNAL_RETENTION_DAYS } from "../write/journal.js";
+import { DEFAULT_INDEX_RETENTION_DAYS } from "../search/index.js";
 
 export interface Config {
   secrets: Secrets;
@@ -16,6 +17,10 @@ export interface Config {
   backupDir: string;
   /** Absolute path of the index folder (discovered-ID cache; search index from 1.1). */
   indexDir: string;
+  /** Index secrets' text for wa_search (WA_INDEX_SECRETS, default true). */
+  indexSecrets: boolean;
+  /** A world's search index not refreshed for this many days is deleted. */
+  indexRetentionDays: number;
   backupRetentionDays: number;
   /** Absolute path of the logs folder: the change journal (hosted mode adds the technical log). */
   logDir: string;
@@ -45,9 +50,10 @@ function intVar(env: Env, name: string, min: number, fallback: number, max?: num
   return n;
 }
 
-function boolVar(env: Env, name: string): boolean {
+function boolVar(env: Env, name: string, fallback = false): boolean {
   const raw = env[name]?.trim().toLowerCase();
-  if (!raw || raw === "false") return false;
+  if (!raw) return fallback;
+  if (raw === "false") return false;
   if (raw === "true") return true;
   throw new ConfigError(`${name} must be "true" or "false".`);
 }
@@ -104,6 +110,14 @@ export function loadConfig(env: Env = process.env, o: { filesOnly?: boolean } = 
     maxResponseChars: intVar(env, "WA_MAX_RESPONSE_CHARS", 1000, DEFAULT_MAX_RESPONSE_CHARS),
     backupDir: explicitDir ? resolve(explicitDir) : defaultBackupDir(env),
     indexDir: indexDir ? resolve(indexDir) : defaultDataDir(env, "index"),
+    indexSecrets: boolVar(env, "WA_INDEX_SECRETS", true),
+    indexRetentionDays: intVar(
+      env,
+      "WA_INDEX_RETENTION_DAYS",
+      1,
+      DEFAULT_INDEX_RETENTION_DAYS,
+      3650,
+    ),
     backupRetentionDays: intVar(env, "WA_BACKUP_RETENTION_DAYS", 1, DEFAULT_BACKUP_RETENTION_DAYS),
     logDir: logDir ? resolve(logDir) : defaultDataDir(env, "logs"),
     journalRetentionDays: intVar(

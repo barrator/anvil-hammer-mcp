@@ -42,6 +42,7 @@ Other live commands (same keys and config):
 | `npm run test:live:coverage`  | Read-only: every type in the test world (and children), your profile and block templates, shared lists (`live-coverage-report.json`). |
 | `npm run test:live:timeline`  | Creates `MCP-TEST-` parallel timelines and events and keeps them for a visual check (`live-timeline-report.json`).                    |
 | `npm run test:live:types`     | Creates, reads, updates and deletes one `MCP-TEST-` element of each world type, maps excluded (`live-types-report.json`).             |
+| `npm run test:live:search`    | Builds the test world's search index, creates an `MCP-TEST-` article holding a made-up word and finds it, checks that a second server with the test world blocked deletes its index and returns nothing from it, then deletes the article (`live-search-report.json`; counts only). |
 | `npm run test:live:ids`       | Learns the test world's internal types (read-only; kinds and counts only), then creates an `MCP-TEST-` organization and settlement with their types given by name, reads them back and deletes them (`live-ids-report.json`). |
 
 In write runs the harness only lets a create through when it names the test world or a parent already known to be in it, records every created element in the ledger, and only modifies or deletes ledger elements.

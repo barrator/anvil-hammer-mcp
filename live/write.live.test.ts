@@ -57,6 +57,8 @@ async function server(
     journalRetentionDays: 1,
     // Live runs are bounded by the harness and some send more than 60 writes; the cap is tested offline.
     maxWritesPerHour: 1000,
+    indexSecrets: true,
+    indexRetentionDays: 1,
     enableDelete,
   };
   const s = createServer(config, { clientOptions: { fetch: guard.fetch } });

@@ -308,6 +308,7 @@ async function readBack(
   state.rememberRead(def.name, id, after);
   state.worlds.set(`${def.name}:${id}`, worldId);
   learnFrom(ctx.ids, def.name, after);
+  ctx.search.afterWrite(def.name, worldId, after);
   return after;
 }
 
@@ -726,6 +727,7 @@ export async function deleteElement(
   }
   write.done(input.id);
   state.forget(def.name, input.id);
+  ctx.search.afterDelete(def.name, input.id, worldId);
   return { action: "deleted", ...base, backup };
 }
 

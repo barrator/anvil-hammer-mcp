@@ -32,6 +32,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     logDir: mkdtempSync(join(tmpdir(), "ahm-logs-")),
     journalRetentionDays: 180,
     maxWritesPerHour: 60,
+    indexSecrets: true,
+    indexRetentionDays: 90,
     enableDelete: false,
     ...overrides,
   };

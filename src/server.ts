@@ -1,4 +1,5 @@
 import { IdCache } from "./ids/cache.js";
+import { SearchIndex } from "./search/index.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { type ClientOptions, WorldAnvilClient } from "./api/client.js";
 import type { Config } from "./config/index.js";
@@ -7,6 +8,7 @@ import { Redactor } from "./redact.js";
 import { WorldResolver } from "./resolver.js";
 import { SessionStore } from "./session.js";
 import { registerReadTools } from "./tools/read.js";
+import { registerSearchTool } from "./tools/search.js";
 import { registerSecretTool, registerTimelineEventTool } from "./tools/upsert.js";
 import { registerWriteTools } from "./tools/write.js";
 import { BackupStore } from "./write/backups.js";
@@ -16,6 +18,7 @@ import type { WriteContext } from "./write/service.js";
 
 export const INSTRUCTIONS =
   "Access to the owner's World Anvil worlds. Start with wa_list_worlds, then wa_list_articles, wa_list and wa_get. " +
+  "wa_search finds words in titles, tags and text from a local index (refresh: true builds or updates it). " +
   "wa_describe explains element types and fields. Writes (wa_create_article, wa_update_article, wa_upsert_secret, " +
   "wa_upsert_timeline_event, wa_create, wa_update, wa_restore) need a world with write access, and an element must be " +
   "read before it is changed. An organization's or a location's type can be given by name once the server has " +
@@ -36,9 +39,18 @@ export function createToolContext(config: Config, deps: ServerDeps = {}): WriteC
   const now = deps.now ?? (() => new Date());
   const journal = new ChangeJournal(config.logDir, config.journalRetentionDays, redactor, now);
   journal.prune();
+  const search = new SearchIndex(
+    config.indexDir,
+    config.access,
+    { secrets: config.indexSecrets, retentionDays: config.indexRetentionDays },
+    now,
+  );
+  // Indexes of worlds the server may not read, too old, or holding secrets no longer indexed.
+  search.prune();
   return {
     backups: new BackupStore(config.backupDir, config.backupRetentionDays, deps.now),
     ids: new IdCache(config.indexDir, deps.now),
+    search,
     journal,
     // The count of the last hour survives a restart: it starts from the journal.
     writeCap: new WriteCap(
@@ -68,6 +80,7 @@ export function createServerForContext(ctx: WriteContext): McpServer {
     { instructions: INSTRUCTIONS },
   );
   registerReadTools(server, ctx);
+  registerSearchTool(server, ctx);
   registerWriteTools(server, ctx);
   registerSecretTool(server, ctx);
   registerTimelineEventTool(server, ctx);
