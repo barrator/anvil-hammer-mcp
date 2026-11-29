@@ -8,7 +8,7 @@ import { type Json, WorldAnvilApiError } from "../api/client.js";
 import { REGISTRY } from "../registry/index.js";
 import { normalizeUpdateDate } from "../session.js";
 import type { ToolContext } from "../tools/context.js";
-import { learnFrom } from "./resolve.js";
+import { learnFrom, templateOf } from "./resolve.js";
 
 /** Articles read per call (about 750 ms each). */
 export const LEARN_BUDGET = 40;
@@ -42,8 +42,9 @@ export async function learnIds(
     const { items } = await ctx.client.listAll("world/articles", worldId);
     for (const it of items) {
       const id = typeof it.id === "string" ? it.id : undefined;
-      const tpl = String(it.templateType ?? "").toLowerCase();
-      if (!id || !wanted.has(tpl)) continue;
+      // List entries have no templateType: the template is in entityClass ("Organization").
+      const tpl = templateOf(it);
+      if (!id || !tpl || !wanted.has(tpl)) continue;
       const seenAt = normalizeUpdateDate(it.updateDate) ?? "";
       if (seenAt && ctx.ids.scannedAt(id) === seenAt) continue;
       if (report.read >= budget) {

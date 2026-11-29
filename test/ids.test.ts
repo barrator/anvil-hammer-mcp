@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { IdCache } from "../src/ids/cache.js";
-import { seedData } from "./helpers/fake-wa.js";
+import { FAKE_APP_KEY, FAKE_TOKEN, seedData } from "./helpers/fake-wa.js";
 import { connect } from "./helpers/setup.js";
 
 const EDIT_WORLD = "world-edit-0003";
@@ -181,6 +181,32 @@ describe("discovered IDs through the tools", () => {
     expect(fake.calls.filter((c) => c.method === "PUT").at(-1)!.body).toMatchObject({
       type: { id: "ltype-fake-0001" },
     });
+  });
+
+  it("chooses the articles to read by entityClass: list entries carry no templateType", async () => {
+    const { call, fake } = await connect({
+      data: withTypes(),
+      fake: { minGranularity: { world: 1, timelines: 2, article: 2, type: 2 } },
+    });
+    const r = await call("wa_list_articles", { world_id: EDIT_WORLD, template: "settlement" });
+    expect(r.text).toContain("Invented Settlement");
+    // The fake answers lists like World Anvil: no templateType in the entries.
+    const listed = await fake.fetch(
+      "https://www.worldanvil.com/api/external/boromir/world/articles?id=" + EDIT_WORLD,
+      {
+        method: "POST",
+        headers: {
+          "x-application-key": FAKE_APP_KEY,
+          "x-auth-token": FAKE_TOKEN,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ limit: "50", offset: "0" }),
+      },
+    );
+    const entries = ((await listed.json()) as { entities: Record<string, unknown>[] }).entities;
+    expect(entries.some((e) => "templateType" in e)).toBe(false);
+    const learned = await call("wa_describe", { learn_ids: true, world_id: EDIT_WORLD });
+    expect(learned.text).toMatch(/Read 2 article\(s\) in 1 world\(s\); learned 2 new/);
   });
 
   it("refuses learn_ids on a blocked world like a missing one", async () => {

@@ -1,5 +1,5 @@
 import { LEARN_BUDGET, learnIds } from "../ids/learn.js";
-import { learnFrom } from "../ids/resolve.js";
+import { learnFrom, templateOf } from "../ids/resolve.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Json, WorldAnvilClient } from "../api/client.js";
@@ -507,12 +507,8 @@ export function registerReadTools(server: McpServer, ctx: ToolContext) {
           const tpl = template?.toLowerCase().replace(/\s+/g, "");
           const tg = tag?.toLowerCase();
           const filtered = items.filter((a) => {
-            if (tpl) {
-              const kind = String(a.templateType ?? a.entityClass ?? "")
-                .toLowerCase()
-                .replace(/\s+/g, "");
-              if (kind !== tpl) return false;
-            }
+            // List entries have no templateType: the template is in entityClass.
+            if (tpl && templateOf(a) !== tpl) return false;
             if (tg) {
               const tags = String(a.tags ?? "")
                 .split(",")

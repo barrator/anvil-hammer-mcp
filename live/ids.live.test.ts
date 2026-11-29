@@ -18,10 +18,12 @@
  * If it stops halfway, npm run test:live:cleanup deletes what is left in the ledger.
  * Writes live-ids-report.json (gitignored) and prints a summary with no real data.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import type { Json } from "../src/api/client.js";
+import { templatesWithInternalIds } from "../src/ids/learn.js";
+import { templateOf } from "../src/ids/resolve.js";
 import { LiveReport } from "./report.js";
 import {
   type LiveSession,
@@ -40,8 +42,12 @@ interface CacheFile {
   kinds: Record<string, Record<string, { title: string }>>;
   fields: Record<string, string>;
 }
-const cache = (): CacheFile =>
-  JSON.parse(readFileSync(join(s.indexDir, "ids.json"), "utf8")) as CacheFile;
+/** The run's cache file; empty (not an error) when nothing was learned, so the checks below say why. */
+const cache = (): CacheFile => {
+  const file = join(s.indexDir, "ids.json");
+  if (!existsSync(file)) return { kinds: {}, fields: {} };
+  return JSON.parse(readFileSync(file, "utf8")) as CacheFile;
+};
 
 beforeAll(async () => {
   s = await openLiveSession();
@@ -78,16 +84,30 @@ afterAll(async () => {
 
 describe("live discovered IDs", () => {
   it("learns the test world's internal types (read-only)", async () => {
+    // How many articles of the typed templates does the test world hold? (Template from entityClass:
+    // list entries carry no templateType.)
+    const typed = new Set(templatesWithInternalIds());
+    const { items } = await s.raw.listAll("world/articles", s.testWorldId);
+    const candidates = items.filter((it) => typed.has(templateOf(it) ?? "")).length;
+    report.quirks.typedArticlesInTestWorld = candidates;
     let calls = 0;
+    let read = 0;
     let done = false;
     while (!done && calls < 20) {
       const r = await s.call("wa_describe", { learn_ids: true, world_id: s.testWorldId });
       calls++;
       report.check(`learn_ids call ${calls} answered`, !r.isError, r.isError ? r.text : undefined);
       if (r.isError) return;
+      read += Number(/Read (\d+) article\(s\)/.exec(r.text)?.[1] ?? 0);
       done = /Every article that can carry a type has been read/.test(r.text);
     }
     report.check("learn_ids finished", done, `${calls} call(s)`);
+    report.quirks.learnIdsRead = read;
+    report.check(
+      "learn_ids read the test world's typed articles",
+      candidates === 0 || read > 0,
+      `read ${read} of ${candidates} article(s) of the typed templates`,
+    );
     const c = cache();
     report.quirks.learnedKinds = Object.fromEntries(
       Object.entries(c.kinds).map(([k, byId]) => [k, Object.keys(byId).length]),
