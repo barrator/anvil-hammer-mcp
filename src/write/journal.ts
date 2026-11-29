@@ -8,7 +8,15 @@
  * Every line goes through the redactor. Format: docs/journal.md.
  */
 import { createHash } from "node:crypto";
-import { appendFileSync, mkdirSync, readFileSync, readdirSync, unlinkSync } from "node:fs";
+import {
+  appendFileSync,
+  closeSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  unlinkSync,
+} from "node:fs";
 import { join } from "node:path";
 import type { Json } from "../api/client.js";
 import type { Redactor } from "../redact.js";
@@ -114,6 +122,22 @@ export class ChangeJournal {
     private readonly redactor: Redactor,
     private readonly now: () => Date = () => new Date(),
   ) {}
+
+  /**
+   * Before a write is sent: can today's file be opened for appending? Creates
+   * the folder (0700) and the file (0600) when missing. Returns why not, as an
+   * error code, or undefined when it can.
+   */
+  cannotWrite(): string | undefined {
+    const day = this.now().toISOString().slice(0, 10);
+    try {
+      mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+      closeSync(openSync(join(this.dir, `journal-${day}.jsonl`), "a", 0o600));
+      return undefined;
+    } catch (err) {
+      return (err as NodeJS.ErrnoException).code ?? "unknown error";
+    }
+  }
 
   /** Append one entry. False if it could not be written (a warning is printed once). */
   record(entry: Omit<JournalEntry, "ts">): boolean {

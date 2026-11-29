@@ -337,6 +337,20 @@ function asToolError(err: unknown): never {
 const errorKind = (err: unknown) => (err instanceof WorldAnvilApiError ? err.kind : "unexpected");
 
 /**
+ * Before anything is backed up or sent: the write cap, and a journal that can
+ * be appended to (every write sent is journaled). Neither counts the write.
+ */
+function preflight(ctx: WriteContext) {
+  ctx.writeCap.check();
+  const reason = ctx.journal.cannotWrite();
+  if (reason)
+    throw new ToolError(
+      `Refused: the change journal cannot be written in the logs folder (WA_LOG_DIR): ${reason}. ` +
+        "Every write is journaled, so nothing was sent. Fix the folder, then retry.",
+    );
+}
+
+/**
  * Count one write against the hourly cap, right before it is sent (nothing is
  * awaited in between), and return what journals its outcome. Every write sent
  * gets exactly one journal line, whatever happens next.
@@ -489,6 +503,7 @@ export async function createElement(
   };
   if (input.dryRun) return { action: "dry_run", ...base };
 
+  preflight(ctx);
   const write = startWrite(ctx, base.warnings, {
     action: input.noDefaults ? "recreate" : "create",
     type: def.name,
@@ -619,8 +634,8 @@ export async function updateElement(
   };
   if (input.dryRun) return { action: "dry_run", ...base };
 
-  // Over the cap, refuse before the backup; the count itself is taken right before sending.
-  ctx.writeCap.check();
+  // Over the cap, or no journal: refuse before the backup. The count is taken right before sending.
+  preflight(ctx);
   const backup = takeBackup(ctx, def, input.id, worldId, input.reason ?? "update", current);
   const write = startWrite(ctx, base.warnings, {
     action: input.reason === "restore" ? "restore" : "update",
@@ -694,7 +709,7 @@ export async function deleteElement(
   };
   if (input.dryRun) return { action: "dry_run", ...base };
 
-  ctx.writeCap.check();
+  preflight(ctx);
   const backup = takeBackup(ctx, def, input.id, worldId, "delete", current);
   const write = startWrite(ctx, base.warnings, {
     action: "delete",

@@ -9,7 +9,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Discovered-ID cache: the server learns internal IDs that no route lists (organization and location types…) from what it reads, keeps them in the index folder (`WA_INDEX_DIR`), and accepts them by name in writes (`links: {"type": "Family"}`). An unknown name refuses the write and explains how to teach it. `wa_describe` lists what is known, and `learn_ids: true` reads the typed articles of your worlds to learn more.
 
 - Write cap: at most 60 writes sent to World Anvil in any hour, all sessions together, restores and deletes included (`WA_MAX_WRITES_PER_HOUR`). Beyond it, the server refuses and says when the next write is possible. The count survives a restart.
-- Change journal: one JSON line per write sent, in the logs folder (`WA_LOG_DIR`, now used in local mode too), kept 180 days (`WA_JOURNAL_RETENTION_DAYS`). Short values are kept whole; long texts only as a length, a short hash and the characters added and removed. Format in `docs/journal.md`.
+- Change journal: one JSON line per write sent, in the logs folder (`WA_LOG_DIR`, now used in local mode too), kept 180 days (`WA_JOURNAL_RETENTION_DAYS`). Short values are kept whole; long texts only as a length, a short hash and the characters added and removed. A write is refused before sending if the journal cannot be written. Format in `docs/journal.md`.
 
 ### Changed
 

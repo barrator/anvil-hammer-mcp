@@ -12,6 +12,8 @@ The server keeps a journal of every write it sends to World Anvil, so that you c
 
 One line per write sent: every create, update, restore and delete, from every tool (`wa_create_article`, `wa_update_article`, `wa_create`, `wa_update`, `wa_upsert_secret`, `wa_upsert_timeline_event`, `wa_restore`, `wa_delete`), including a write World Anvil refuses. Nothing is journaled for a dry run, or for a write the server refuses before sending (access level, conflict, validation, write cap): nothing was sent.
 
+Before a write is backed up or sent, the server checks that today's journal file can be opened for appending (it creates the folder and the file if needed). If it cannot, the write is refused with the error code (for example `EACCES` or `ENOTDIR`), nothing is sent, and the write cap does not count it. If the line still cannot be appended once the write was sent, the write stands: the tool result carries a warning and the server says so once on stderr.
+
 ## Format
 
 Each line is a JSON object (JSON Lines). Keys that do not apply are left out.

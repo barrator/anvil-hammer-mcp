@@ -1,6 +1,14 @@
 /** Stage F: the write cap and the change journal. Offline. */
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -264,20 +272,64 @@ describe("change journal", () => {
     });
   });
 
-  it("never refuses a write because the journal cannot be written, but says so", async () => {
+  it("refuses a write before sending when the journal cannot be opened, without counting it", async () => {
     const dir = tmp("ahm-j-");
-    const logDir = join(dir, "not-a-folder");
-    writeFileSync(logDir, "");
+    const logDir = join(dir, "logs");
+    writeFileSync(logDir, ""); // a file where the folder should be
+    const { call, fake, config } = await connect({
+      config: { logDir, maxWritesPerHour: 1, enableDelete: true },
+    });
+    await call("wa_get", { type: "article", id: "article-edit-0001" });
+    await call("wa_get", { type: "article", id: "article-full-0001" });
+    const refusals = [
+      await call("wa_update_article", { id: "article-edit-0001", fields: { nickname: "No" } }),
+      await call("wa_create_article", { world_id: "world-edit-0003", title: "No journal" }),
+      await call("wa_delete", { type: "article", id: "article-full-0001" }),
+    ];
+    for (const r of refusals)
+      expect(r.text).toMatch(
+        /Refused: the change journal cannot be written in the logs folder \(WA_LOG_DIR\): E[A-Z]+\. Every write is journaled, so nothing was sent\./,
+      );
+    expect(sent(fake.calls)).toHaveLength(0);
+    expect(readdirSync(config.backupDir)).toHaveLength(0);
+    // Once the folder is fixed, the write goes through: the refusals were not counted (limit 1).
+    rmSync(logDir);
+    const ok = await call("wa_update_article", {
+      id: "article-edit-0001",
+      fields: { nickname: "Now journaled" },
+    });
+    expect(ok.isError, ok.text).toBe(false);
+    expect(journal(logDir)).toHaveLength(1);
+  });
+
+  it("keeps a write already sent when the journal line then fails, and says so", async () => {
+    const logDir = tmp("ahm-j-");
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { call, fake } = await connect({ config: { logDir } });
+    const { call, fake } = await connect({
+      config: { logDir },
+      fake: {
+        // The check before sending passed; the day file becomes a folder before the line is appended.
+        override: (c) => {
+          if (c.method === "PATCH")
+            for (const n of readdirSync(logDir)) {
+              rmSync(join(logDir, n));
+              mkdirSync(join(logDir, n));
+            }
+          return undefined;
+        },
+      },
+    });
     await call("wa_get", { type: "article", id: "article-edit-0001" });
     const r = await call("wa_update_article", {
       id: "article-edit-0001",
       fields: { nickname: "Still written" },
     });
     expect(r.isError, r.text).toBe(false);
-    expect(r.text).toMatch(/change journal could not be written/);
+    expect(r.text).toMatch(/change journal could not be written .*the write itself was sent/);
     expect(sent(fake.calls)).toHaveLength(1);
+    expect(fake.data.articles.find((a) => a.id === "article-edit-0001")!.nickname).toBe(
+      "Still written",
+    );
     expect(err).toHaveBeenCalledTimes(1);
   });
 
