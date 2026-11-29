@@ -166,7 +166,7 @@ Every client must sign in again. To change the passphrase, write a new hash in `
 
 ## 10. Update and roll back
 
-Images are published on GitHub's registry with one tag per version (`1.0.0`), one per minor line (`1.0`) and one per major line (`1`); there is no `latest`. Read the release notes ([CHANGELOG.md](../CHANGELOG.md), or the release page on GitHub), then:
+Images are published on GitHub's registry with one tag per version (`1.0.0`), one per minor line (`1.0`) and one per major line (`1`), and `latest` follows the most recent release. Set an exact version in `ANVIL_HAMMER_VERSION` anyway: you then choose when to update, and rolling back is just the previous number. Read the release notes ([CHANGELOG.md](../CHANGELOG.md), or the release page on GitHub), then:
 
 ```bash
 sudo nano .env                     # ANVIL_HAMMER_VERSION=<new version>

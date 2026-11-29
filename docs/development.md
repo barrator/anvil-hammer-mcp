@@ -73,8 +73,8 @@ A release is a version tag `vX.Y.Z` pushed by the owner on `main`:
 The release workflow (`.github/workflows/release.yml`) then:
 
 - checks that the tag matches `package.json` and has a CHANGELOG section, and runs every check, without any dependency cache (release builds);
-- publishes the image `ghcr.io/barrator/anvil-hammer-mcp` with the tags `X.Y.Z`, `X.Y` and `X` (no `latest`);
+- publishes the image `ghcr.io/barrator/anvil-hammer-mcp` with the tags `X.Y.Z`, `X.Y`, `X` and `latest` (`latest` follows the last stable tag pushed, so a patch for an older line moves it back; pre-releases never get it);
 - publishes the npm package through **trusted publishing** (OIDC) in the GitHub environment `npm`, which needs the owner's approval. No npm token is stored anywhere. The job checks Node.js ≥ 22.14.0, npm ≥ 11.5.1 and that `repository.url` matches the repository, skips a version already on npm, and says what to check on npmjs.com if npm refuses the publish;
-- creates the GitHub release with the CHANGELOG section as notes.
+- creates the GitHub release with the CHANGELOG section as notes, or leaves alone a release that already exists. Push only the tag; there is no need to create the release by hand.
 
 On npmjs.com, the package's trusted publisher is: GitHub Actions, `barrator` / `anvil-hammer-mcp`, workflow `release.yml`, environment `npm`, allowed action **npm publish**. Publishing access is set to "Require two-factor authentication and disallow tokens".

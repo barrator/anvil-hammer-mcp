@@ -2,6 +2,13 @@
 
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The image also gets the `latest` tag, which follows the most recent stable release (it already did by default; it is now intended). Deployments should still pin a version.
+- The release workflow leaves alone a GitHub release that already exists for the tag, instead of failing.
+
 ## [1.0.0] - 2026-11-29
 
 First public release.
