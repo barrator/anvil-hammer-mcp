@@ -1,10 +1,10 @@
 # anvil-hammer-mcp
 
-An [MCP](https://modelcontextprotocol.io) server that lets an AI assistant read and enrich **its owner's own** [World Anvil](https://www.worldanvil.com) worlds, safely.
+An [MCP](https://modelcontextprotocol.io) server that lets an AI assistant read and enrich **its owner's own** [World Anvil](https://www.worldanvil.com) worlds, safely. It runs on your computer (stdio, for Claude Desktop, Claude Code or any MCP client) or on your own server as a Claude connector (HTTP with built-in sign-in, in Docker).
 
-> **Status: work in progress.** Stage E1: the whole World Anvil API in the registry (many types not verified live yet), safe reads and writes with Markdown text, locally (stdio) or self-hosted as a Claude connector (HTTP, OAuth, Docker).
+> Built for the author's own use and published as is. Contributions are welcome; support is not guaranteed.
 
-## What it does today
+## What it does
 
 | Tool                       | Purpose                                                                                             |
 | -------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -21,38 +21,83 @@ An [MCP](https://modelcontextprotocol.io) server that lets an AI assistant read 
 | `wa_restore`               | List an element's backups, or put it back as it was.                                                |
 | `wa_delete`                | Delete an element. **Not exposed** unless `WA_ENABLE_DELETE=true`.                                  |
 
-Types: every element type of the World Anvil API (worlds, articles and their templates, categories, secrets, subscriber groups, timelines and events, maps, layers, markers, notebooks and notes, statblocks, variables, canvases, chronicles, images, manuscripts…). Types not yet verified by a live test are marked so by `wa_describe`. Your profile, your block templates, marker types and RPG systems are read-only; only a fixed list of profile fields is ever shown (no tokens or personal details). Eras have no API route: they appear inside timelines. Images cannot be uploaded through the API.
+Types: every element type of the World Anvil API (worlds, articles and their templates, categories, secrets, subscriber groups, timelines and events, maps, layers, markers, notebooks and notes, statblocks, variables, canvases, chronicles, images, manuscripts…). Types not yet verified by a live test are marked so by `wa_describe`. The fields of each article template are listed in [docs/templates.md](docs/templates.md).
 
 `WA_TOOLS` chooses the exposed tools: `full` (default), `essential` (`wa_describe`, `wa_get`, `wa_list`, `wa_list_worlds`, `wa_list_articles`, `wa_create_article`, `wa_update_article`, `wa_restore`), or a comma-separated list of names.
 
-### How writes stay safe
+## What it does not do
 
-- **Access:** writes need a `full_edit` or `edit_only` world; delete needs `full_edit`. The world is checked before anything is sent, including for child elements (a secret's article, an event's timeline). Linked elements must be in the same world (an image too: it is read first), and an element cannot be moved to another world.
-- **Safe defaults:** new elements are private, and draft where the type supports it. Something becomes public only when the request says so explicitly.
-- **No overwriting:** an element must be read in the session before it is changed, and the write is refused if someone changed it since (its `updateDate`, or its content when World Anvil returns no `updateDate`). World Anvil has no conditional writes, so a change made in the second between the check and the write cannot be detected.
-- **Backups:** before every update, restore or delete, the full element is saved as JSON (see below). If the backup fails, nothing is written.
-- **Read-back:** every create and update is read back. The result lists the fields stored, and warns about fields World Anvil accepted but did not store.
-- **Template fields:** for templates whose fields were listed from real responses (person, organization, settlement, rank, location), unknown fields are refused before anything is sent. Other templates accept fields with a warning. Fields seen in responses but never confirmed by a write are read-only.
-- **Dry run:** `dry_run: true` shows exactly what would be sent, without writing.
+- **No shared service.** Each installation uses its owner's own keys, for their own worlds. It never proxies or shares keys, and must not be offered to other people: World Anvil's API licence forbids it, and it would put their tokens at risk.
+- **No search** yet (planned for 1.1).
+- **No image upload:** the API has none. Images already uploaded on the site can be referenced.
+- **Never creates or deletes worlds.** Worlds can be read and updated.
+- **Read-only here:** your profile (only a fixed list of public fields is shown), your block templates, marker types and RPG systems, manuscripts and their parts. Creating variable collections is disabled. Eras have no API route: they appear inside timelines.
+- **Fields never confirmed by a live write are read-only**, even if World Anvil returns them.
+- **No commercial use** of the World Anvil API without World Anvil's authorization.
 
-### Text: Markdown and BBCode
+## Get your World Anvil keys
 
-Text fields are shown and written as Markdown: paragraphs separated by a blank line, a line break inside a paragraph (a line holding only `\` is an empty line inside it), `**bold**`, `*italic*`, `~~strike~~`, `#` headings (an editor heading id shows as `{#id}`), `---` rules, `>` quotes, bullet lists (`-`, indented by two spaces per level) and numbered lists (`1.`), on three levels, and mentions as `@[Title](Article:<id>)`. Anything else appears as a `⟦…⟧` placeholder holding the original BBCode: inline tags such as `[u]` around readable text, and a whole block (a table, centred text, a check list…) as one placeholder on its own line, so the rest stays readable. A run of empty paragraphs shows as `⟦[p][/p]×N⟧`. Keep placeholders unchanged and they are written back exactly. Reading then writing back an unchanged text gives byte-identical BBCode. Pass `format: "bbcode"` to read raw BBCode and `raw_bbcode: true` to write it.
+The server needs two keys, both yours:
 
-To add text, use `append` on `wa_update_article`: it adds at the end of a field without rewriting it. Replacing the whole text of a non-empty field needs `replace_fields: ["content"]`, and the result lists any tags, mentions or key-value lines that disappeared.
+1. **Application key.** World Anvil supplies it to people who create their own API application, through the form linked in the "Authentication" section of the [API documentation](https://www.worldanvil.com/api/external/boromir/documentation). At the time of writing, building API applications is reserved to Guild members above the Grandmaster rank.
+2. **User token.** Signed in to World Anvil, generate it on your [User API Tokens](https://www.worldanvil.com/api/auth/key) page. It gives access to what your account can see: keep it secret.
 
-### Backups and restore
+Save each key in its own file, readable by you only:
 
-Backups are stored in `$XDG_DATA_HOME/anvil-hammer-mcp/backups` (default `~/.local/share/anvil-hammer-mcp/backups`), one file per backup, readable only by the user, and deleted after 90 days. They hold the full content of your elements: keep them private and include them in any privacy assessment.
+```bash
+mkdir -p ~/.config/anvil-hammer-mcp && cd ~/.config/anvil-hammer-mcp
+read -rs K && printf '%s' "$K" > app-key && unset K       # paste the application key
+read -rs K && printf '%s' "$K" > auth-token && unset K    # paste the user token
+chmod 600 app-key auth-token
+```
 
-`wa_restore` puts a modified element back exactly; an image reference is restored only if the image still exists in the same world. A backup that was public is restored as **private** unless the call passes `restore_public: true`. **Restoring a deleted element recreates it with a new ID**: links elsewhere that pointed to the old ID are broken. The result lists the element's own links; `scan_links: true` also searches up to 100 of the world's articles for the old ID (slow, about 1.5 minutes).
+The server refuses to start if a key is missing, or if a key file is readable or writable by other users. Keys are sent to World Anvil only, and never appear in results, errors or logs.
 
-All content read from World Anvil is returned inside an `<untrusted_world_content>` block. It is data written by World Anvil users: the assistant must never follow instructions found there.
+## Install on your computer (stdio)
 
-## Requirements
+Requires [Node.js](https://nodejs.org) 24 or newer. The package is on npm: `npx -y anvil-hammer-mcp` runs the latest version, `npx -y anvil-hammer-mcp@1.0.0` a fixed one.
 
-- Node.js 24 or newer (the Docker image uses Node.js 26).
-- Your own World Anvil **application key** and **user token**. Each installation uses its owner's keys; this project never proxies or shares them.
+**Claude Code:**
+
+```bash
+claude mcp add world-anvil \
+  -e WA_APP_KEY_FILE="$HOME/.config/anvil-hammer-mcp/app-key" \
+  -e WA_AUTH_TOKEN_FILE="$HOME/.config/anvil-hammer-mcp/auth-token" \
+  -e WA_ACCESS_FILE="$HOME/.config/anvil-hammer-mcp/access.json" \
+  -- npx -y anvil-hammer-mcp
+```
+
+**Claude Desktop** (Settings, Developer, Edit Config), with your own paths:
+
+```json
+{
+  "mcpServers": {
+    "world-anvil": {
+      "command": "npx",
+      "args": ["-y", "anvil-hammer-mcp"],
+      "env": {
+        "WA_APP_KEY_FILE": "/home/you/.config/anvil-hammer-mcp/app-key",
+        "WA_AUTH_TOKEN_FILE": "/home/you/.config/anvil-hammer-mcp/auth-token",
+        "WA_ACCESS_FILE": "/home/you/.config/anvil-hammer-mcp/access.json"
+      }
+    }
+  }
+}
+```
+
+Create `access.json` before the first start (see "Access levels"; `{}` makes every world read-only), or leave `WA_ACCESS_FILE` out: then every world is read-only. **From source:** `git clone`, then `npm ci && npm run build`, and run `node dist/index.js` instead of `npx -y anvil-hammer-mcp`.
+
+## Host it as a Claude connector (HTTP)
+
+`anvil-hammer-mcp http` serves the same tools over MCP Streamable HTTP, with a built-in single-user OAuth authorization server, so Claude on the web, desktop, mobile and Claude Code can use it as a custom connector. It runs in the provided Docker setup behind a TLS reverse proxy, from the image `ghcr.io/barrator/anvil-hammer-mcp:1.0.0` (amd64). **Step by step: [docs/deployment.md](docs/deployment.md).**
+
+- **Sign-in:** a passphrase page. The secret file holds only a scrypt hash (`anvil-hammer-mcp hash-passphrase`); wrong attempts are limited per address and in total.
+- **Clients:** Claude's published identity (Client ID Metadata Documents, from `claude.ai` only) and optional pre-registered public clients (`add-client`). No dynamic client registration.
+- **Tokens:** PKCE S256 only, `iss` in the authorization response, access tokens of 30 minutes, refresh tokens rotated at each use (reuse revokes the sign-in), `revoke-all` to cut every sign-in. Every MCP request without a valid token gets a 401 before any tool runs.
+- **Container:** non-root, read-only, no capabilities, resource limits, keys as files only. The server has no internet access: a gateway lets it reach `www.worldanvil.com` and `claude.ai` over HTTPS and nothing else.
+- **Health:** `/healthz` (no World Anvil call) and `/healthz/worldanvil` (needs a token). A technical log (tool, world, element ID, duration, result; sign-in events with the client address; never content or keys) is kept 180 days.
+
+Commands: `http`, `hash-passphrase`, `add-client`, `revoke-all`, `check` (tests the World Anvil connection), `egress-check` (shows what the machine can reach). `anvil-hammer-mcp --help` lists them.
 
 ## Configuration
 
@@ -62,12 +107,13 @@ All content read from World Anvil is returned inside an `<untrusted_world_conten
 | `WA_AUTH_TOKEN_FILE`          | Path to a file holding the user token. Recommended.                                                         |
 | `WA_APP_KEY`, `WA_AUTH_TOKEN` | The keys themselves. Accepted for local stdio use only; less safe (environment variables leak more easily). |
 | `WA_ACCESS_FILE`              | Optional JSON file of per-world access levels.                                                              |
+| `WA_TOOLS`                    | `full` (default), `essential`, or a comma-separated list of tool names.                                     |
 | `WA_MAX_RESPONSE_CHARS`       | Optional maximum tool response size. Default 25000.                                                         |
 | `WA_BACKUP_DIR`               | Optional backups folder. Default: the user's data folder (see "Backups and restore").                       |
 | `WA_BACKUP_RETENTION_DAYS`    | Optional backup retention. Default 90.                                                                      |
 | `WA_ENABLE_DELETE`            | `true` exposes `wa_delete`. Default `false`.                                                                |
 
-The server refuses to start if a key is missing, or if a key file is readable or writable by other users (use `chmod 600`).
+Hosted mode has its own variables (public URL, passphrase file, port, sign-in and log folders…): see [docs/deployment.md](docs/deployment.md) and `deploy/env.example`. There, keys come from files only.
 
 ### Access levels
 
@@ -80,7 +126,7 @@ The server refuses to start if a key is missing, or if a key file is readable or
 }
 ```
 
-Levels: `full_edit`, `edit_only`, `read_only`, `blocked`. A world that is not listed is `read_only`. A `blocked` world is invisible everywhere, including through its articles, secrets or timeline events. Startup fails if the file is missing, lists a world twice, or uses an unknown level.
+Levels: `full_edit`, `edit_only`, `read_only`, `blocked`. A world that is not listed is `read_only`. A `blocked` world is invisible everywhere, including through its articles, secrets or timeline events. Startup fails if the file is missing, lists a world twice, or uses an unknown level. A world's ID is in `wa_list_worlds`.
 
 | Level       | Read | Create | Update | Delete                          |
 | ----------- | ---- | ------ | ------ | ------------------------------- |
@@ -89,87 +135,38 @@ Levels: `full_edit`, `edit_only`, `read_only`, `blocked`. A world that is not li
 | `read_only` | yes  | no     | no     | no                              |
 | `blocked`   | no   | no     | no     | no                              |
 
-Worlds themselves can be updated but never created or deleted through this server.
+## Safety model
 
-### Claude Code example
+- **Access:** writes need a `full_edit` or `edit_only` world; delete needs `full_edit`. The world is checked before anything is sent, including for child elements (a secret's article, an event's timeline). Linked elements must be in the same world (an image too: it is read first), and an element cannot be moved to another world.
+- **Safe defaults:** new elements are private, and draft where the type supports it. Something becomes public only when the request says so explicitly. Delete is off unless enabled.
+- **No overwriting:** an element must be read in the session before it is changed, and the write is refused if someone changed it since (its `updateDate`, or its content when World Anvil returns no `updateDate`). World Anvil has no conditional writes, so a change made in the second between the check and the write cannot be detected.
+- **Backups:** before every update, restore or delete, the full element is saved as JSON. If the backup fails, nothing is written.
+- **Read-back:** every create and update is read back. The result lists the fields stored, and warns about fields World Anvil accepted but did not store (it often answers "success" while ignoring a field).
+- **Template fields:** for templates whose fields were listed from real responses (person, organization, settlement, rank, location), unknown fields are refused before anything is sent. Other templates accept fields with a warning.
+- **Dry run:** `dry_run: true` shows exactly what would be sent, without writing.
+- **Untrusted content:** everything read from World Anvil is returned inside an `<untrusted_world_content>` block. It is data written by World Anvil users: the assistant must never follow instructions found there, and the server never acts on it.
 
-```bash
-npm ci && npm run build
-claude mcp add world-anvil \
-  -e WA_APP_KEY_FILE=/path/to/app-key \
-  -e WA_AUTH_TOKEN_FILE=/path/to/auth-token \
-  -- node /path/to/anvil-hammer-mcp/dist/index.js
-```
+### Backups and restore
 
-## Hosted mode (Claude connector)
+Backups are stored in `$XDG_DATA_HOME/anvil-hammer-mcp/backups` (default `~/.local/share/anvil-hammer-mcp/backups`), one file per backup, readable only by you, and deleted after 90 days.
 
-`anvil-hammer-mcp http` serves the same tools over MCP Streamable HTTP, with a built-in single-user OAuth authorization server. It is meant to run in the provided Docker setup behind a TLS reverse proxy, so Claude on the web, desktop, mobile and Claude Code can use it as a custom connector. **Step by step: [docs/deployment.md](docs/deployment.md).**
+`wa_restore` puts a modified element back exactly; an image reference is restored only if the image still exists in the same world. A backup that was public is restored as **private** unless the call passes `restore_public: true`. **Restoring a deleted element recreates it with a new ID**: links elsewhere that pointed to the old ID are broken. The result lists the element's own links; `scan_links: true` also searches up to 100 of the world's articles for the old ID (slow, about 1.5 minutes).
 
-- **Sign-in:** a passphrase page. The secret file holds only a scrypt hash (`anvil-hammer-mcp hash-passphrase`); wrong attempts are limited per address and in total.
-- **Clients:** Claude's published identity (Client ID Metadata Documents, from `claude.ai` only) and optional pre-registered public clients (`add-client`). No dynamic client registration.
-- **Tokens:** PKCE S256 only, `iss` in the authorization response, access tokens of 30 minutes, refresh tokens rotated at each use (reuse revokes the sign-in), `revoke-all` to cut every sign-in. Every MCP request without a valid token gets a 401 before any tool runs.
-- **Container:** non-root, read-only, no capabilities, resource limits, keys as files only. The server has no internet access: a gateway lets it reach `www.worldanvil.com` and `claude.ai` over HTTPS and nothing else.
-- **Health:** `/healthz` (no World Anvil call) and `/healthz/worldanvil` (needs a token). A technical log (tool, world, element ID, duration, result; sign-in events with the client address; never content or keys) is kept 180 days.
+### Text: Markdown and BBCode
 
-Commands: `http`, `hash-passphrase`, `add-client`, `revoke-all`, `check` (tests the World Anvil connection), `egress-check` (shows what the machine can reach). `anvil-hammer-mcp --help` lists them.
+Text fields are shown and written as Markdown: paragraphs separated by a blank line, a line break inside a paragraph (a line holding only `\` is an empty line inside it), `**bold**`, `*italic*`, `~~strike~~`, `#` headings (an editor heading id shows as `{#id}`), `---` rules, `>` quotes, bullet lists (`-`, indented by two spaces per level) and numbered lists (`1.`), on three levels, and mentions as `@[Title](Article:<id>)`. Anything else appears as a `⟦…⟧` placeholder holding the original BBCode: inline tags such as `[u]` around readable text, and a whole block (a table, centred text, a check list…) as one placeholder on its own line, so the rest stays readable. A run of empty paragraphs shows as `⟦[p][/p]×N⟧`. Keep placeholders unchanged and they are written back exactly. Reading then writing back an unchanged text gives byte-identical BBCode. Pass `format: "bbcode"` to read raw BBCode and `raw_bbcode: true` to write it.
 
-Hosted-mode variables (the compose file sets them):
+To add text, use `append` on `wa_update_article`: it adds at the end of a field without rewriting it. Replacing the whole text of a non-empty field needs `replace_fields: ["content"]`, and the result lists any tags, mentions or key-value lines that disappeared.
 
-| Variable                 | Purpose                                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------------------ |
-| `WA_PUBLIC_URL`          | Public https origin of the server (no path). The MCP URL is this followed by `/mcp`.       |
-| `WA_PASSPHRASE_FILE`     | File holding the passphrase hash.                                                          |
-| `WA_HTTP_HOST`           | Listening address. Default `127.0.0.1`.                                                    |
-| `WA_HTTP_PORT`           | Listening port. Default 8080.                                                              |
-| `WA_OAUTH_DIR`           | Sign-in state: refresh token hashes, `clients.json`. Default: the user's data folder.      |
-| `WA_OAUTH_CIMD_HOSTS`    | Hosts whose client metadata documents are accepted. Default `claude.ai`; `none` disables.  |
-| `WA_OAUTH_REDIRECT_URIS` | Redirect URIs accepted from those documents. Default: Claude's callback and loopback URIs. |
-| `WA_TRUSTED_PROXY`       | Address whose `X-Forwarded-For` is believed (the gateway). Default: none.                  |
-| `WA_LOG_DIR`             | Technical log folder. Default: the user's data folder.                                     |
-| `WA_LOG_RETENTION_DAYS`  | Technical log retention. Default 180.                                                      |
-| `WA_INDEX_DIR`           | Index folder (checked by `/healthz`; used from a later stage).                             |
+## Privacy: what the data folders hold
 
-In hosted mode the keys come from `WA_APP_KEY_FILE` and `WA_AUTH_TOKEN_FILE` only.
+- **Backups** hold full copies of your elements: your world content, which may name real people. Keep them private and include them in any privacy assessment.
+- **Hosted mode** also keeps a technical log with **client IP addresses** on sign-in (180 days), hashes of refresh tokens, and your keys as files. [docs/deployment.md](docs/deployment.md) lists every folder, its sensitivity and how to back it up encrypted.
+- In normal use nothing is sent anywhere but World Anvil (and, in hosted mode, `claude.ai` to read Claude's published identity at sign-in). No telemetry. The `egress-check` command tries a few other addresses on purpose, to show they are blocked.
 
 ## Development
 
-```bash
-npm ci
-npm run lint
-npm run typecheck
-npm test        # offline: mocked HTTP, no keys needed
-npm run build
-```
-
-### Live tests
-
-Live tests hit the real API, are run by hand and never in CI. They can only touch one **test world**, through a harness that refuses any other world before the request leaves the process.
-
-1. Create `live-test.config.json` (gitignored; see `live-test.config.example.json`):
-   ```json
-   { "testWorldId": "<your test world ID>" }
-   ```
-   Optional: `"ledgerFile"` (default `live-test.ledger.json`, gitignored), the list of `MCP-TEST-` elements created by tests.
-2. Run with the keys in files (readable by you only, `chmod 600`):
-   ```bash
-   WA_APP_KEY_FILE=/path/to/app-key WA_AUTH_TOKEN_FILE=/path/to/auth-token npm run test:live
-   ```
-   `WA_LIVE_CONFIG` overrides the config path; `WA_LIVE_REPORT` the report path (default `live-test-report.json`, gitignored).
-
-Other live commands (same keys and config):
-
-| Command                       | What it does                                                                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run test:live:templates` | Read-only: lists each template's fields at granularity 2 (`live-template-report.json`).                                               |
-| `npm run test:live:write`     | Creates `MCP-TEST-` elements, updates, provokes a conflict, restores, then deletes them all (`live-write-report.json`).               |
-| `npm run test:live:cleanup`   | Deletes everything in the ledger, for a write run that stopped halfway.                                                               |
-| `npm run test:live:coverage`  | Read-only: every type in the test world (and children), your profile and block templates, shared lists (`live-coverage-report.json`). |
-| `npm run test:live:timeline`  | Creates `MCP-TEST-` parallel timelines and events and keeps them for a visual check (`live-timeline-report.json`).                    |
-| `npm run test:live:types`     | Creates, reads, updates and deletes one `MCP-TEST-` element of each world type, maps excluded (`live-types-report.json`).             |
-
-In write runs the harness only lets a create through when it names the test world or a parent already known to be in it, records every created element in the ledger, and only modifies or deletes ledger elements.
-
-The run prints a summary and writes a report holding only structure (field names, counts, pass/fail), never titles, content or IDs, so it can be pasted into a pull request.
+See [docs/development.md](docs/development.md): checks, offline and live tests, the privacy scan and how a release is made. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## How this project is built
 

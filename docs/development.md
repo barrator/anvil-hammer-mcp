@@ -1,0 +1,80 @@
+# Development
+
+How to work on anvil-hammer-mcp: checks, tests, the privacy scan and releases. The rules every change follows are in [CLAUDE.md](../CLAUDE.md); decisions are logged in [decisions.md](decisions.md).
+
+## Checks
+
+```bash
+npm ci
+npm run lint            # ESLint and Prettier
+npm run typecheck
+npm test                # offline: mocked HTTP, no keys needed
+npm run build
+npm run check:package   # after build: the npm package's files, and the installed command starts
+```
+
+CI runs the same on Node.js 24 and 26 for every pull request. `npm run docs:templates` regenerates [templates.md](templates.md) after a registry change (a test fails until it is done).
+
+## Live tests
+
+Live tests hit the real API, are run by hand and never in CI. They can only touch one **test world**, through a harness that refuses any other world before the request leaves the process.
+
+1. Create `live-test.config.json` (gitignored; see `live-test.config.example.json`):
+   ```json
+   { "testWorldId": "<your test world ID>" }
+   ```
+   Optional: `"ledgerFile"` (default `live-test.ledger.json`, gitignored), the list of `MCP-TEST-` elements created by tests.
+2. Run with the keys in files (readable by you only, `chmod 600`):
+   ```bash
+   WA_APP_KEY_FILE=/path/to/app-key WA_AUTH_TOKEN_FILE=/path/to/auth-token npm run test:live
+   ```
+   `WA_LIVE_CONFIG` overrides the config path; `WA_LIVE_REPORT` the report path (default `live-test-report.json`, gitignored).
+
+Other live commands (same keys and config):
+
+| Command                       | What it does                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run test:live:templates` | Read-only: lists each template's fields at granularity 2 (`live-template-report.json`).                                               |
+| `npm run test:live:write`     | Creates `MCP-TEST-` elements, updates, provokes a conflict, restores, then deletes them all (`live-write-report.json`).               |
+| `npm run test:live:cleanup`   | Deletes everything in the ledger, for a write run that stopped halfway. `WA_LIVE_FORGET=<id>[,<id>]` drops an element the API cannot delete from the ledger only (then delete it on the site). |
+| `npm run test:live:bbcode`    | Read-only: BBCode forms of the test world's texts and a round trip check (`live-bbcode-report.json`; its `localOnly` section may hold your words: never paste it). |
+| `npm run test:live:content`   | Creates `MCP-TEST-` articles with converted text and keeps them for a visual check, then `test:live:cleanup`. |
+| `npm run test:live:coverage`  | Read-only: every type in the test world (and children), your profile and block templates, shared lists (`live-coverage-report.json`). |
+| `npm run test:live:timeline`  | Creates `MCP-TEST-` parallel timelines and events and keeps them for a visual check (`live-timeline-report.json`).                    |
+| `npm run test:live:types`     | Creates, reads, updates and deletes one `MCP-TEST-` element of each world type, maps excluded (`live-types-report.json`).             |
+
+In write runs the harness only lets a create through when it names the test world or a parent already known to be in it, records every created element in the ledger, and only modifies or deletes ledger elements.
+
+The run prints a summary and writes a report holding only structure (field names, counts, pass/fail), never titles, content or IDs, so it can be pasted into a pull request.
+
+## Privacy scan
+
+The repository is public: no key, real world name or ID, real article content or real person's name may ever be in it, including its history. Two guards:
+
+- **In CI**, a test refuses any UUID in tracked files except obviously invented ones (`00000000-…`, and the few listed in `test/privacy-guard.test.ts`), and checks that private files stay gitignored.
+- **By hand**, `npm run privacy-scan` looks for your own terms. Put them in `privacy-terms.txt` (gitignored; `PRIVACY_TERMS_FILE` overrides the path), one per line: world names, world and article IDs, names of real people, anything that must not be published. Lines starting with `#` are ignored; terms are matched case-insensitively and must be at least 3 characters long.
+
+```bash
+git fetch origin '+refs/pull/*/head:refs/remotes/origin/pr/*'   # include unmerged pull request branches
+npm run privacy-scan             # tracked files, every blob of the history, file names, commit messages and authors, tags, refs
+npm run privacy-scan -- --github # also issue and pull request titles, bodies, comments and reviews (public API; GITHUB_TOKEN optional)
+```
+
+It prints a term only by its line number in the file, with counts and where it was found (paths, short commit IDs, issue numbers), so the output can be pasted into a pull request. Exit code 0: nothing found; 1: something found (nothing is changed); 2: the scan could not run (missing terms, shallow clone, terms file tracked by git).
+
+## Releases
+
+A release is a version tag `vX.Y.Z` pushed by the owner on `main`:
+
+1. In a pull request: set the version in `package.json` and `package-lock.json` (`npm version X.Y.Z --no-git-tag-version`), and add a `## [X.Y.Z] - date` section to [CHANGELOG.md](../CHANGELOG.md). A test checks that the version has its section.
+2. Before tagging: run the privacy scan (both commands above).
+3. After the merge, tag `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+
+The release workflow (`.github/workflows/release.yml`) then:
+
+- checks that the tag matches `package.json` and has a CHANGELOG section, and runs every check, without any dependency cache (release builds);
+- publishes the image `ghcr.io/barrator/anvil-hammer-mcp` with the tags `X.Y.Z`, `X.Y` and `X` (no `latest`);
+- publishes the npm package through **trusted publishing** (OIDC) in the GitHub environment `npm`, which needs the owner's approval. No npm token is stored anywhere. The job checks Node.js ≥ 22.14.0, npm ≥ 11.5.1 and that `repository.url` matches the repository, skips a version already on npm, and says what to check on npmjs.com if npm refuses the publish;
+- creates the GitHub release with the CHANGELOG section as notes.
+
+On npmjs.com, the package's trusted publisher is: GitHub Actions, `barrator` / `anvil-hammer-mcp`, workflow `release.yml`, environment `npm`, allowed action **npm publish**. Publishing access is set to "Require two-factor authentication and disallow tokens".

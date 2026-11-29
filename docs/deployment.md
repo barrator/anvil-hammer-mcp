@@ -40,7 +40,7 @@ sudo nano .env
 ```
 
 - `WA_PUBLIC_URL`: the public https address, origin only, for example `https://wa.203-0-113-7.sslip.io`. The MCP URL for Claude is this address followed by `/mcp`.
-- `ANVIL_HAMMER_VERSION`: the image version to run, a release tag without the `v` (for example `0.2.0`).
+- `ANVIL_HAMMER_VERSION`: the image version to run, a release tag without the `v` (for example `1.0.0`).
 - `WA_HTTP_PORT`: the port on `127.0.0.1` where the reverse proxy reaches the gateway (default 8080). Pick a free one if 8080 is taken.
 - Memory and CPU limits (defaults: 256 MB and 1 CPU for the server, 64 MB and half a CPU for the gateway), retention periods, and `WA_ENABLE_DELETE` (keep `false` unless you need deletion).
 
@@ -62,7 +62,7 @@ The sign-in page asks for a **passphrase**. Only its scrypt hash is stored. Choo
 
 ```bash
 read -rs PASS && printf '%s' "$PASS" | sudo docker run --rm -i \
-  ghcr.io/barrator/anvil-hammer-mcp:0.2.0 hash-passphrase | sudo tee secrets/wa_passphrase_hash >/dev/null; unset PASS
+  ghcr.io/barrator/anvil-hammer-mcp:1.0.0 hash-passphrase | sudo tee secrets/wa_passphrase_hash >/dev/null; unset PASS
 ```
 
 The container runs as user 65532. Give it the files, readable by it only:
@@ -166,7 +166,7 @@ Every client must sign in again. To change the passphrase, write a new hash in `
 
 ## 10. Update and roll back
 
-Images are published on GitHub's registry with one tag per version (`0.2.0`) and one per minor line (`0.2`). Read the release notes, then:
+Images are published on GitHub's registry with one tag per version (`1.0.0`), one per minor line (`1.0`) and one per major line (`1`); there is no `latest`. Read the release notes ([CHANGELOG.md](../CHANGELOG.md), or the release page on GitHub), then:
 
 ```bash
 sudo nano .env                     # ANVIL_HAMMER_VERSION=<new version>
@@ -177,7 +177,7 @@ sudo docker compose ps
 
 To roll back, set the previous version again and run the same commands. Data folders are kept across versions. Compare the new release's `deploy/` folder with yours when it changes.
 
-If the image cannot be pulled (`denied`), the package may not be public yet: make it public in the repository's package settings on GitHub, or build it yourself from a clone: `docker build -t ghcr.io/barrator/anvil-hammer-mcp:0.2.0 .`
+If the image cannot be pulled (`denied`), the package may not be public yet: make it public in the repository's package settings on GitHub, or build it yourself from a clone: `docker build -t ghcr.io/barrator/anvil-hammer-mcp:1.0.0 .`
 
 ## 11. Back up the data, encrypted and off the host
 

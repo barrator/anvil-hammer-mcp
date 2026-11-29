@@ -30,7 +30,10 @@ English only: code, comments, commit messages, README, documentation, tool descr
 
 ## Public repository: privacy rule
 
-This repository is public. **Never** put in code, tests, fixtures, examples, commits, PRs or issues: keys or tokens, real world IDs, real world names, real article content, real people's names. Fixtures use invented content and obviously fake IDs. Local files holding real values (`.env*`, test world config, test ledger, secrets) are gitignored and must stay so.
+This repository is public. **Never** put in code, tests, fixtures, examples, commits, PRs or issues: keys or tokens, real world IDs, real world names, real article content, real people's names. Fixtures use invented content and obviously fake IDs. Local files holding real values (`.env*`, test world config, test ledger, secrets, `privacy-terms.txt`) are gitignored and must stay so.
+
+- A CI test (`test/privacy-guard.test.ts`) refuses any UUID in tracked files except the obviously invented ones it lists, and checks that those private files stay ignored. A new fake UUID is added to its list on purpose.
+- `npm run privacy-scan` (owner, by hand, with the private terms in `privacy-terms.txt`) scans tracked files, every blob of the history, file names, commit messages and authors, tags and refs; `--github` adds issue and PR texts, comments and reviews. It prints term line numbers and counts only. It runs before every release tag, and Claude also reads the PR titles, bodies and comments for real data before the tag.
 
 ## Stack
 
@@ -40,8 +43,8 @@ This repository is public. **Never** put in code, tests, fixtures, examples, com
 | MCP | Official MCP TypeScript SDK (stdio and Streamable HTTP transports, server-side auth helpers) |
 | Tests | Vitest; offline by default with mocked HTTP |
 | Lint/format | ESLint + Prettier |
-| Packaging | npm package for stdio use; Docker image (GHCR, distroless, amd64) for hosted use |
-| CI | GitHub Actions: lint, typecheck, offline tests, build; image publishing from stage D |
+| Packaging | npm package for stdio use (trusted publishing); Docker image (GHCR, distroless, amd64) for hosted use |
+| CI | GitHub Actions: lint, typecheck, offline tests, build, package check; on a version tag, image, npm package and GitHub release |
 
 Keep dependencies minimal and pinned through the lockfile. Justify any new runtime dependency in the PR.
 
@@ -108,7 +111,7 @@ Keep this list current. Every new quirk found in testing goes here and in the re
 - **Backups.** Default folder `$XDG_DATA_HOME/anvil-hammer-mcp/backups` (else `~/.local/share/...`), never relative to the current directory; `WA_BACKUP_DIR` overrides. Files 0600, folders 0700, retention by the timestamp in the file name.
 - **Text fields (stage C).** Read tools show BBCode text fields as Markdown by default (`format: "bbcode"` for raw); write tools take Markdown unless `raw_bbcode: true`. The converter (`src/content/bbcode.ts`) guarantees a byte-identical round trip: anything it cannot convert exactly is kept as a `⟦raw BBCode⟧` placeholder. New text is written in the editor's form; a field keeps its own layout (mode, leading and trailing blank characters) when rewritten or appended to. Converted forms: paragraphs, line breaks (an empty line inside a paragraph is a line holding only `\`), bold, italic, strike (`~~`), headings h1–h6 (with id as `{#id}`), `[hr]` (`---`), one-line `[quote]` (`> `), the editor's `[ul]`/`[ol]` lists on three levels (`[ol]` reads as a numbered list), mentions, sidebar lines. Fallback is per block: a block that does not convert is ONE placeholder on its own line and the rest stays readable; a run of empty paragraphs is one `⟦[p][/p]×N⟧`; only a field with no readable block is in plain mode. Every placeholder carries a rule name (`placeholderShapes`), reported by the probe without content. Tag links `[category:]`, `[timeline:]`, `[secret:]`, `[img:]` added to a text are checked against the world like mentions (an image must be read and in the same world). Text sent back unchanged is not sent. Replacing a non-empty text field needs `replace_fields`; `append` (recommended) adds at the end and checks the existing text stayed intact. Mentions added to a text field must point to the same world (`Article` and template names resolve as articles; each target read once per session). Restore never converts.
 - **Registry status.** A field is `verified` only once a live-test run has observed it in a real response. Entries from the spec or from the quirks above start `unverified`. Promote them from the live report (`registry.observed`) by adding them to `src/registry/observed.ts`, the only place that marks anything verified. Phantom fields (returned but ignored on create) are never promoted. Fields seen in a read response but in neither the spec nor the registry are added with `seen`: unverified, read-only, and a write that gives them is refused. Making one writable is done later, field by field, only on a real need, with a live write test each time that observes it stored; promoting it waits for that write.
-- **Version.** One source: `package.json` (server version and `User-Agent`). A release tag `v0.x.y` must match it.
+- **Version.** One source: `package.json` (server version and `User-Agent`). A release tag `vX.Y.Z` must match it and have a `CHANGELOG.md` section (a test checks the current version has one).
 - **Scopes (stage E).** A type is `world` (the world's level applies), `account` (the token owner's own data: `user`, `blocktemplate`, `blocktemplatepart`) or `catalog` (shared lists: `markertype`, `rpgsystem`). Account and catalog types are read-only in this server whatever the API allows (`apiVerbs`); only your own profile can be read; an account or catalog element that names a world follows that world's level (its world is read at the granularity where it appears, once per session). Lists with parent `none` (shared) or `user` (your account) take no `parent_id`.
 - **Hidden fields.** A field marked `hidden` (rendered duplicates such as `history.parsedContent`, the profile's tokens and personal data) is never shown by the read tools; backups keep the whole element.
 - **Profile allowlist.** The user profile is shown through `outputAllowlist`, an explicit list of fields (`id`, `username`, `title`, `url`, `locale`, `timezone`, `membershipType`, `worldsLimit`, `activeWorld`). Every other field is removed, registered or not, including fields World Anvil adds later; a nested object keeps only its id and title; an `activeWorld` the access policy cannot read is left out. A registry test keeps every other profile field `hidden`. Never widen the list without the owner.
@@ -138,6 +141,14 @@ Keep this list current. Every new quirk found in testing goes here and in the re
 - **Gateway.** The server container has no internet access and no published port. The nginx gateway relays HTTP from the port published on `127.0.0.1` to the server, and passes TLS through, chosen by SNI, to `www.worldanvil.com` and `claude.ai` on 443 only. The server resolves those names to the gateway (`extra_hosts`); TLS stays end to end. A new CIMD host needs both `WA_OAUTH_CIMD_HOSTS` and the gateway's map.
 - **Health.** `/healthz`: data folders writable, no World Anvil call, no detail beyond folder names. `/healthz/worldanvil`: bearer token required; returns ok or the error kind, and the duration.
 - **Technical log.** JSON Lines, one file per UTC day in `WA_LOG_DIR`. Tool calls: tool, type, world, element or parent ID, duration, result and an error category (never the message or content). Authentication events with the client IP address. Every line goes through the redactor. Retention by file date, 180 days by default.
+
+## Releases
+
+- The owner tags `vX.Y.Z` on `main` after the release pull request is merged; `.github/workflows/release.yml` does the rest: checks (tag = `package.json`, CHANGELOG section, lint, typecheck, tests, build, package check), image (tags `X.Y.Z`, `X.Y`, `X`, never `latest`), npm package, GitHub release with the CHANGELOG section as notes.
+- npm: trusted publishing only (OIDC, `id-token: write`), in the GitHub environment `npm` (the owner approves each run). No npm token is stored anywhere, and the package's publishing access disallows tokens. The trusted publisher on npmjs.com names `barrator` / `anvil-hammer-mcp`, workflow `release.yml`, environment `npm`, allowed action "npm publish". Requirements: Node.js ≥ 22.14.0, npm ≥ 11.5.1, `repository.url` exactly `git+https://github.com/barrator/anvil-hammer-mcp.git`. A version already on npm is skipped; a refusal prints what to check on npmjs.com.
+- No dependency cache in release builds (`release.yml` sets none).
+- The npm package holds only `dist/`, `README.md`, `LICENSE` and `package.json`; `npm run check:package` (CI and release) checks it and that the installed command starts.
+- `docs/templates.md` is generated from the registry (`npm run docs:templates`); a test fails when it is out of date.
 
 ## Live tests
 

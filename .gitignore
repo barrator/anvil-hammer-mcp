@@ -28,3 +28,6 @@ data/
 backups/
 logs/
 *.log
+
+# Privacy scan: the owner's private terms (world names, IDs, people's names). Never commit.
+privacy-terms.txt

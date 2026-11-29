@@ -1,0 +1,67 @@
+# Changelog
+
+All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - 2026-11-29
+
+First public release.
+
+### Added
+
+- npm package for local (stdio) use: `npx -y anvil-hammer-mcp`. Published from GitHub Actions through npm trusted publishing (OIDC, no stored token), with provenance.
+- Release workflow on `vX.Y.Z` tags: checks, image on GHCR (`X.Y.Z`, `X.Y`, `X`), npm package, GitHub release with the notes below. The tag must match `package.json` and have a section here.
+- `docs/templates.md`: every article template's fields, generated from the registry (`npm run docs:templates`); a test fails when it is out of date.
+- `npm run privacy-scan`: looks for the owner's private terms (kept in a gitignored file) in the tracked files, every blob of the git history, file names, commit messages and authors, tags and refs, and with `--github` in issue and pull request texts. It prints only term line numbers and counts.
+- CI guards: no UUID in tracked files except obviously invented ones; private files stay gitignored; the npm package holds only `dist/`, the README, the licence and `package.json`, and the installed command starts.
+- `CHANGELOG.md`, `docs/development.md`.
+
+### Changed
+
+- README in its final form: what the server does and does not do, how to get both World Anvil keys, local and hosted installation, the safety model, a privacy note on the data folders.
+
+### Removed
+
+- The one-off workflow used for the first npm publish (0.3.0).
+
+## [0.3.0] - 2026-11-28
+
+Stage E1, published on npm only (no tag, no image).
+
+### Added
+
+- Every element type of the World Anvil API in the registry: maps, layers, markers, marker groups and types, notebooks, note sections, notes, blocks, block folders and templates, manuscripts and their parts, variables and collections, canvases, chronicles, images, eras, RPG systems, your profile. Each type and field is marked verified or unverified by live tests; `wa_describe` says which.
+- `wa_upsert_secret` (attached to an article, optional subscriber-group restriction) and `wa_upsert_timeline_event` (dates, links to articles, columns on parallel timelines; an end needs its own year).
+- `WA_TOOLS`: `full` (default), `essential` (8 tools) or a list of tools.
+- Account data and shared lists are read-only; your profile is shown through a fixed list of fields.
+- Live tests for coverage, timelines and every creatable type; their reports feed the registry's verified status.
+
+### Changed
+
+- Image references are accepted only for images read in the same world.
+- Fields seen in responses but never confirmed by a write are read-only.
+
+## [0.2.0] - 2026-11-28
+
+Stage D.
+
+### Added
+
+- Hosted mode: `anvil-hammer-mcp http` serves MCP over Streamable HTTP with a built-in single-user OAuth server (passphrase page, PKCE, rotating refresh tokens, client metadata documents from `claude.ai`, no dynamic client registration), for Claude as a custom connector.
+- Docker image (distroless, non-root, read-only) and a compose setup where the server has no internet access except World Anvil and `claude.ai` through an nginx gateway.
+- Commands `hash-passphrase`, `add-client`, `revoke-all`, `check`, `egress-check`; `/healthz`; a technical log without content or keys.
+
+## [0.1.0] - 2026-11-28
+
+Stages A to C (not tagged).
+
+### Added
+
+- Read tools: `wa_list_worlds`, `wa_describe`, `wa_get`, `wa_list`, `wa_list_articles`; per-world access levels; content returned as untrusted data; keys never in results, errors or logs.
+- Write tools: `wa_create_article`, `wa_update_article`, `wa_create`, `wa_update`, `wa_restore`, and `wa_delete` (off by default). Every write is checked against the world's level, refused if the element changed since it was read, backed up first, and read back to report ignored fields. New elements are private and draft.
+- Text fields as Markdown, converted to and from World Anvil's BBCode with a byte-identical round trip; `append` to add text without rewriting it.
+- Live-test harness limited to one test world and to `MCP-TEST-` elements.
+
+[1.0.0]: https://github.com/barrator/anvil-hammer-mcp/releases/tag/v1.0.0
+[0.3.0]: https://www.npmjs.com/package/anvil-hammer-mcp/v/0.3.0
+[0.2.0]: https://github.com/barrator/anvil-hammer-mcp/tree/v0.2.0
+[0.1.0]: https://github.com/barrator/anvil-hammer-mcp/tree/5e8182b

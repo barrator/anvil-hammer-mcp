@@ -1,14 +1,21 @@
-name: Release image
+name: Release
 
-# Publishes ghcr.io/<owner>/anvil-hammer-mcp on a version tag (v0.x.y).
+# On a version tag vX.Y.Z (it must match package.json and have a CHANGELOG
+# section): the checks, then the image on GHCR, the package on npm (trusted
+# publishing through OIDC, in the environment "npm", no token stored) and the
+# GitHub release. No dependency cache in any job: these are release builds.
 # Deploy by version tag; roll back by running the previous tag.
 
 on:
   push:
-    tags: ["v0.*"]
+    tags: ["v*.*.*"]
 
 permissions:
   contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   check:
@@ -18,7 +25,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
-          cache: npm
       - name: Tag matches package.json
         run: |
           version="$(node -p 'require("./package.json").version')"
@@ -26,11 +32,14 @@ jobs:
             echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${version}." >&2
             exit 1
           fi
+      - name: CHANGELOG has a section for this version
+        run: node scripts/changelog-section.mjs "${GITHUB_REF_NAME#v}" > /dev/null
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run check:package
 
   image:
     needs: check
@@ -50,9 +59,11 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository }}
+          # 1.0.0, 1.0 and 1; no "latest": deploy by version.
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -62,3 +73,88 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           provenance: mode=max
           sbom: true
+
+  npm:
+    needs: check
+    runs-on: ubuntu-latest
+    # The environment named in the package's trusted publisher on npmjs.com;
+    # it requires the owner's approval.
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # OIDC token for trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - name: Node.js and npm recent enough for trusted publishing
+        run: |
+          node -e '
+            const ge = (a, b) => {
+              const x = a.split(".").map(Number), y = b.split(".").map(Number);
+              for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+              return true;
+            };
+            const [node, npm] = [process.versions.node, process.argv[1]];
+            if (!ge(node, "22.14.0") || !ge(npm, "11.5.1")) {
+              console.error(`Trusted publishing needs Node.js >= 22.14.0 and npm >= 11.5.1; found Node.js ${node}, npm ${npm}.`);
+              process.exit(1);
+            }
+            console.log(`Node.js ${node}, npm ${npm}.`);
+          ' "$(npm --version)"
+      - name: repository.url matches this repository (trusted publishing and provenance)
+        run: |
+          url="$(node -p 'require("./package.json").repository.url')"
+          if [ "${url}" != "git+https://github.com/${GITHUB_REPOSITORY}.git" ]; then
+            echo "package.json repository.url is ${url}, expected git+https://github.com/${GITHUB_REPOSITORY}.git." >&2
+            exit 1
+          fi
+      - name: Already published?
+        id: published
+        run: |
+          name="$(node -p 'require("./package.json").name')"
+          version="$(node -p 'require("./package.json").version')"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/${name}/${version}")"
+          case "${code}" in
+            200) echo "${name}@${version} is already on npm: nothing to publish."; echo "skip=true" >> "${GITHUB_OUTPUT}" ;;
+            404) echo "skip=false" >> "${GITHUB_OUTPUT}" ;;
+            *) echo "Could not check npm for ${name}@${version} (HTTP ${code})." >&2; exit 1 ;;
+          esac
+      - if: steps.published.outputs.skip != 'true'
+        run: npm ci
+      - if: steps.published.outputs.skip != 'true'
+        run: npm run build
+      - if: steps.published.outputs.skip != 'true'
+        run: npm run check:package
+      - name: Publish through OIDC, with provenance
+        if: steps.published.outputs.skip != 'true'
+        run: |
+          set +e
+          out="$(npm publish --access public --provenance 2>&1)"
+          code=$?
+          printf '%s\n' "${out}"
+          if [ "${code}" -ne 0 ]; then
+            if printf '%s' "${out}" | grep -Eqi 'E401|E403|E404|ENEEDAUTH|oidc|trusted|forbidden|not allowed|permission'; then
+              echo "::error::npm refused the publish. On npmjs.com, check the package's trusted publisher: GitHub Actions, barrator / anvil-hammer-mcp, workflow release.yml, environment npm, and the allowed action \"npm publish\" ticked (new configurations only allow \"npm stage publish\"). A new configuration also expires if its first publish does not happen within 2 days."
+            fi
+            exit "${code}"
+          fi
+
+  github-release:
+    needs: [image, npm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: Release notes from CHANGELOG.md
+        run: node scripts/changelog-section.mjs "${GITHUB_REF_NAME#v}" > release-notes.md
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes-file release-notes.md --verify-tag
