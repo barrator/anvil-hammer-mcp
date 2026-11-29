@@ -11,8 +11,15 @@ import { REGISTRY, getType, scopeOf } from "../registry/index.js";
 import type { TypeDef } from "../registry/types.js";
 import { refId } from "../resolver.js";
 import { type SessionState, normalizeUpdateDate } from "../session.js";
-import { type ToolContext, ToolError, notFound } from "../tools/context.js";
+import { type ToolContext, ToolError, currentTool, notFound } from "../tools/context.js";
 import { type Backup, BackupError } from "./backups.js";
+import type { WriteCap } from "./cap.js";
+import {
+  type ChangeJournal,
+  type JournalAction,
+  type JournalEntry,
+  fieldChanges,
+} from "./journal.js";
 import { type TextOptions, mentionTargetType, newMentions, prepareText } from "./text.js";
 import { learnFrom, resolveInternalNames } from "../ids/resolve.js";
 import {
@@ -30,6 +37,10 @@ import {
 
 export interface WriteContext extends ToolContext {
   backups: import("./backups.js").BackupStore;
+  /** One line per write sent, whatever its outcome. */
+  journal: ChangeJournal;
+  /** Writes per rolling hour, shared by every session. */
+  writeCap: WriteCap;
   enableDelete: boolean;
 }
 
@@ -322,6 +333,85 @@ function asToolError(err: unknown): never {
   throw err;
 }
 
+/** What the journal keeps of an error: its kind, never its message. */
+const errorKind = (err: unknown) => (err instanceof WorldAnvilApiError ? err.kind : "unexpected");
+
+/**
+ * Before anything is backed up or sent: the write cap, and a journal that can
+ * be appended to (every write sent is journaled). Neither counts the write.
+ */
+function preflight(ctx: WriteContext) {
+  ctx.writeCap.check();
+  const reason = ctx.journal.cannotWrite();
+  if (reason)
+    throw new ToolError(
+      `Refused: the change journal cannot be written in the logs folder (WA_LOG_DIR): ${reason}. ` +
+        "Every write is journaled, so nothing was sent. Fix the folder, then retry.",
+    );
+}
+
+/**
+ * Count one write against the hourly cap, right before it is sent (nothing is
+ * awaited in between), and return what journals its outcome. Every write sent
+ * gets exactly one journal line, whatever happens next.
+ */
+function startWrite(
+  ctx: WriteContext,
+  warnings: string[],
+  draft: {
+    action: JournalAction;
+    type: string;
+    world: string;
+    id?: string;
+    backup?: Backup;
+    sent?: Json;
+    before?: Json;
+  },
+) {
+  ctx.writeCap.take();
+  const write = (e: Pick<JournalEntry, "result"> & Partial<JournalEntry>) => {
+    const ok = ctx.journal.record({
+      tool: currentTool(),
+      action: draft.action,
+      type: draft.type,
+      ...(draft.id ? { id: draft.id } : {}),
+      world: draft.world,
+      ...(draft.backup ? { backup: draft.backup.backupId } : {}),
+      ...e,
+    });
+    if (!ok)
+      warnings.push(
+        "WARNING: the change journal could not be written (see the server's log); the write itself was sent.",
+      );
+  };
+  const sentFields = () => (draft.sent ? { fields: fieldChanges(draft.sent, draft.before) } : {});
+  return {
+    /** World Anvil refused the write, or the call failed. */
+    failed(err: unknown) {
+      write({ result: "failed", error: errorKind(err), ...sentFields() });
+    },
+    /** Accepted, but not read back (an error, or an error kind such as "no_id"). */
+    unverified(err: unknown, id?: string) {
+      write({
+        result: "unverified",
+        error: typeof err === "string" ? err : errorKind(err),
+        ...(id ? { id } : {}),
+        ...sentFields(),
+      });
+    },
+    /** Accepted, and read back when `after` is given. */
+    done(id?: string, after?: Json, comparison?: Comparison) {
+      write({
+        result: "ok",
+        ...(id ? { id } : {}),
+        ...(draft.sent ? { fields: fieldChanges(draft.sent, draft.before, after) } : {}),
+        ...(comparison?.ignored.length ? { ignored: comparison.ignored } : {}),
+        ...(comparison?.different.length ? { different: comparison.different } : {}),
+      });
+    },
+  };
+}
+
 // ---------- create ----------
 
 export interface CreateInput {
@@ -413,19 +503,42 @@ export async function createElement(
   };
   if (input.dryRun) return { action: "dry_run", ...base };
 
-  const created = await ctx.client.request<Json>("PUT", def.path, {}, body);
+  preflight(ctx);
+  const write = startWrite(ctx, base.warnings, {
+    action: input.noDefaults ? "recreate" : "create",
+    type: def.name,
+    world: worldId,
+    sent: body,
+  });
+  let created: Json;
+  try {
+    created = await ctx.client.request<Json>("PUT", def.path, {}, body);
+  } catch (err) {
+    write.failed(err);
+    throw err;
+  }
   const id =
     typeof created.id === "string"
       ? created.id
       : typeof created.id === "number"
         ? String(created.id)
         : undefined;
-  if (!id)
+  if (!id) {
+    write.unverified("no_id");
     throw new ToolError(
       "World Anvil did not return the new element's ID; check the world before retrying.",
     );
-  const after = await readBack(ctx, state, def, id, worldId);
-  return { action: "created", ...base, id, after, comparison: compareReadBack(body, after) };
+  }
+  let after: Json;
+  try {
+    after = await readBack(ctx, state, def, id, worldId);
+  } catch (err) {
+    write.unverified(err, id);
+    throw err;
+  }
+  const comparison = compareReadBack(body, after);
+  write.done(id, after, comparison);
+  return { action: "created", ...base, id, after, comparison };
 }
 
 // ---------- update ----------
@@ -521,9 +634,33 @@ export async function updateElement(
   };
   if (input.dryRun) return { action: "dry_run", ...base };
 
+  // Over the cap, or no journal: refuse before the backup. The count is taken right before sending.
+  preflight(ctx);
   const backup = takeBackup(ctx, def, input.id, worldId, input.reason ?? "update", current);
-  await ctx.client.request<Json>("PATCH", def.path, { id: input.id }, body);
-  const after = await readBack(ctx, state, def, input.id, worldId);
+  const write = startWrite(ctx, base.warnings, {
+    action: input.reason === "restore" ? "restore" : "update",
+    type: def.name,
+    id: input.id,
+    world: worldId,
+    backup,
+    sent: body,
+    before: current,
+  });
+  try {
+    await ctx.client.request<Json>("PATCH", def.path, { id: input.id }, body);
+  } catch (err) {
+    write.failed(err);
+    throw err;
+  }
+  let after: Json;
+  try {
+    after = await readBack(ctx, state, def, input.id, worldId);
+  } catch (err) {
+    write.unverified(err);
+    throw err;
+  }
+  const comparison = compareReadBack(body, after, current);
+  write.done(input.id, after, comparison);
   for (const [k, prefix] of Object.entries(text.appendedPrefixes)) {
     const stored = typeof after[k] === "string" ? (after[k] as string) : "";
     if (!stored.startsWith(prefix)) {
@@ -537,7 +674,7 @@ export async function updateElement(
     ...base,
     backup,
     after,
-    comparison: compareReadBack(body, after, current),
+    comparison,
   };
 }
 
@@ -572,8 +709,22 @@ export async function deleteElement(
   };
   if (input.dryRun) return { action: "dry_run", ...base };
 
+  preflight(ctx);
   const backup = takeBackup(ctx, def, input.id, worldId, "delete", current);
-  await ctx.client.request<Json>("DELETE", def.path, { id: input.id });
+  const write = startWrite(ctx, base.warnings, {
+    action: "delete",
+    type: def.name,
+    id: input.id,
+    world: worldId,
+    backup,
+  });
+  try {
+    await ctx.client.request<Json>("DELETE", def.path, { id: input.id });
+  } catch (err) {
+    write.failed(err);
+    throw err;
+  }
+  write.done(input.id);
   state.forget(def.name, input.id);
   return { action: "deleted", ...base, backup };
 }

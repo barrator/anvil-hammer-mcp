@@ -57,6 +57,10 @@ export async function openLiveSession(): Promise<LiveSession> {
     backupDir,
     indexDir,
     backupRetentionDays: 1,
+    logDir: mkdtempSync(join(tmpdir(), "ahm-live-logs-")),
+    journalRetentionDays: 1,
+    // Live runs are bounded by the harness and some send more than 60 writes; the cap is tested offline.
+    maxWritesPerHour: 1000,
     enableDelete: true,
   };
   const server = createServer(config, { clientOptions: { fetch: guard.fetch } });
