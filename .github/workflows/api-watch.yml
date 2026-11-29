@@ -1,0 +1,68 @@
+name: API watch
+
+# Every week, compare World Anvil's official OpenAPI spec with
+# docs/api-reference.json (routes, verbs, schemas and field names only) and
+# open an issue when they differ, or comment on the one already open; the same
+# differences are reported once. The job holds `issues: write` and nothing else:
+# it does not check the repository out, it reads the script and the reference
+# at this commit from the repository's public raw URLs. A run that cannot read
+# the spec fails, and GitHub reports the failure to the owner.
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      test_issue:
+        description: "Test the issue path: drop one route from the reference before comparing (opens a test issue to close)."
+        type: boolean
+        default: false
+
+permissions:
+  issues: write
+
+concurrency:
+  group: api-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: Read the script and the reference at this commit
+        env:
+          RAW: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
+        run: |
+          curl -fsSL --retry 3 "${RAW}/scripts/api-watch.mjs" -o api-watch.mjs
+          curl -fsSL --retry 3 "${RAW}/docs/api-reference.json" -o api-reference.json
+      - name: Compare the official spec with the reference
+        id: watch
+        env:
+          TEST_ISSUE: ${{ inputs.test_issue }}
+        run: |
+          args=(--reference api-reference.json --out report.md)
+          if [ "${TEST_ISSUE}" = "true" ]; then args+=(--simulate-change); fi
+          node api-watch.mjs "${args[@]}"
+      - name: Open an issue, or comment on the one already open
+        if: steps.watch.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MARKER: ${{ steps.watch.outputs.marker }}
+          TEST_ISSUE: ${{ inputs.test_issue }}
+        run: |
+          title="World Anvil API spec changed"
+          if [ "${TEST_ISSUE}" = "true" ]; then title="API watch: test issue"; fi
+          number="$(gh api "repos/${REPO}/issues?state=open&per_page=100" \
+            --jq "[.[] | select(.pull_request == null and .user.login == \"github-actions[bot]\" and .title == \"${title}\")][0].number // empty")"
+          if [ -z "${number}" ]; then
+            gh api "repos/${REPO}/issues" -f title="${title}" -F body=@report.md --jq .html_url
+          elif { gh api "repos/${REPO}/issues/${number}" --jq .body; gh api --paginate "repos/${REPO}/issues/${number}/comments" --jq '.[].body'; } | grep -qF "api-watch:${MARKER}"; then
+            echo "Issue #${number} already reports these differences."
+          else
+            gh api "repos/${REPO}/issues/${number}/comments" -F body=@report.md --jq .html_url
+          fi

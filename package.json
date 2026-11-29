@@ -1,6 +1,6 @@
 {
   "name": "anvil-hammer-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A safe MCP server for reading and enriching your own World Anvil worlds.",
   "keywords": [
     "mcp",

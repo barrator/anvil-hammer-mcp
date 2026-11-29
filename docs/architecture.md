@@ -122,7 +122,7 @@ Some values need an internal ID that no route lists (e.g. organization types). T
 
 ### API change detection (1.1)
 
-A weekly GitHub Actions job downloads the official spec, compares it with the reference copy in the repo, and opens an issue if it changed.
+A weekly GitHub Actions job downloads the official spec, compares it with the reference in the repo, and opens an issue if it changed (or comments on the one already open). The reference is a derived structural summary (`docs/api-reference.json`: routes, verbs, schema and field names), not a copy of World Anvil's document, which keeps the differences readable. The job holds `issues: write` only and reads its script and the reference from the repository's public raw URLs.
 
 ## 7. Hosted mode
 

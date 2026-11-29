@@ -2,23 +2,25 @@
 
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.1.0] - 2026-11-29
+
+Search, a write cap and a change journal, and types given by name.
 
 ### Added
 
-- Discovered-ID cache: the server learns internal IDs that no route lists (organization and location types…) from what it reads, keeps them in the index folder (`WA_INDEX_DIR`), and accepts them by name in writes (`links: {"type": "Family"}`). An unknown name refuses the write and explains how to teach it. `wa_describe` lists what is known, and `learn_ids: true` reads the typed articles of your worlds to learn more.
-
+- `wa_search`: finds words in the titles, tags and text of articles, secrets and timeline events, ignoring case and accents, from a local index of each world (`WA_INDEX_DIR`). `refresh: true` builds or refreshes it, about 40 elements per call; the server's own writes update it at once; results give the index's age. A world the server may not read is never indexed or searched, and its index is deleted at startup. Secrets are indexed unless `WA_INDEX_SECRETS=false`: their text is otherwise stored in clear in the index folder. An index not refreshed for 90 days is deleted (`WA_INDEX_RETENTION_DAYS`). `wa_search` is in the `essential` group, which now has nine tools.
 - Write cap: at most 60 writes sent to World Anvil in any hour, all sessions together, restores and deletes included (`WA_MAX_WRITES_PER_HOUR`). Beyond it, the server refuses and says when the next write is possible. The count survives a restart.
 - Change journal: one JSON line per write sent, in the logs folder (`WA_LOG_DIR`, now used in local mode too), kept 180 days (`WA_JOURNAL_RETENTION_DAYS`). Short values are kept whole; long texts only as a length, a short hash and the characters added and removed. A write is refused before sending if the journal cannot be written. Format in `docs/journal.md`.
-
-- `wa_search`: finds words in the titles, tags and text of articles, secrets and timeline events, ignoring case and accents, from a local index of each world (`WA_INDEX_DIR`). `refresh: true` builds or refreshes it, about 40 elements per call; the server's own writes update it at once; results give the index's age. A world the server may not read is never indexed or searched, and its index is deleted at startup. Secrets are indexed unless `WA_INDEX_SECRETS=false`: their text is otherwise stored in clear in the index folder. An index not refreshed for 90 days is deleted (`WA_INDEX_RETENTION_DAYS`). `wa_search` is in the `essential` group, which now has nine tools.
+- Discovered-ID cache: the server learns internal IDs that no route lists (organization and location types…) from what it reads, keeps them in the index folder (`WA_INDEX_DIR`), and accepts them by name in writes (`links: {"type": "Family"}`). An unknown name refuses the write and explains how to teach it. `wa_describe` lists what is known, and `learn_ids: true` reads the typed articles of your worlds to learn more.
+- Weekly API watch (`.github/workflows/api-watch.yml`): compares World Anvil's official spec with `docs/api-reference.json` (routes, verbs, schemas and field names only) and opens an issue when they differ, or comments on the one already open. It holds `issues: write` only.
 
 ### Changed
 
 - The index folder is now highly sensitive once search is used: it holds world content, secrets included by default.
 - The logs folder is now as sensitive as the backups: the change journal keeps short values (titles, names) in clear.
+- `/healthz` checks the server's own index folder.
 - The image also gets the `latest` tag, which follows the most recent stable release (it already did by default; it is now intended). Deployments should still pin a version.
-- The release workflow leaves alone a GitHub release that already exists for the tag, instead of failing.
+- The release workflow no longer fails on a GitHub release that already exists for the tag: it copies the CHANGELOG notes into it when its description is empty, and leaves it as it is otherwise.
 
 ## [1.0.0] - 2026-11-29
 
@@ -79,6 +81,7 @@ Stages A to C (not tagged).
 - Text fields as Markdown, converted to and from World Anvil's BBCode with a byte-identical round trip; `append` to add text without rewriting it.
 - Live-test harness limited to one test world and to `MCP-TEST-` elements.
 
+[1.1.0]: https://github.com/barrator/anvil-hammer-mcp/releases/tag/v1.1.0
 [1.0.0]: https://github.com/barrator/anvil-hammer-mcp/releases/tag/v1.0.0
 [0.3.0]: https://www.npmjs.com/package/anvil-hammer-mcp/v/0.3.0
 [0.2.0]: https://github.com/barrator/anvil-hammer-mcp/tree/v0.2.0

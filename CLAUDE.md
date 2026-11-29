@@ -44,7 +44,7 @@ This repository is public. **Never** put in code, tests, fixtures, examples, com
 | Tests | Vitest; offline by default with mocked HTTP |
 | Lint/format | ESLint + Prettier |
 | Packaging | npm package for stdio use (trusted publishing); Docker image (GHCR, distroless, amd64) for hosted use |
-| CI | GitHub Actions: lint, typecheck, offline tests, build, package check; on a version tag, image, npm package and GitHub release |
+| CI | GitHub Actions: lint, typecheck, offline tests, build, package check; on a version tag, image, npm package and GitHub release; weekly API watch |
 
 Keep dependencies minimal and pinned through the lockfile. Justify any new runtime dependency in the PR.
 
@@ -149,11 +149,12 @@ Keep this list current. Every new quirk found in testing goes here and in the re
 
 ## Releases
 
-- The owner tags `vX.Y.Z` on `main` after the release pull request is merged; `.github/workflows/release.yml` does the rest: checks (tag = `package.json`, CHANGELOG section, lint, typecheck, tests, build, package check), image (tags `X.Y.Z`, `X.Y`, `X`, and `latest`, which follows the last stable tag pushed; deployments pin a version), npm package, GitHub release with the CHANGELOG section as notes (a release already created by hand is left as it is). Push only the tag: the workflow creates the release.
+- The owner tags `vX.Y.Z` on `main` after the release pull request is merged; `.github/workflows/release.yml` does the rest: checks (tag = `package.json`, CHANGELOG section, lint, typecheck, tests, build, package check), image (tags `X.Y.Z`, `X.Y`, `X`, and `latest`, which follows the last stable tag pushed; deployments pin a version), npm package, GitHub release with the CHANGELOG section as notes (a release that already exists gets the notes when its description is empty, and is left as it is otherwise). Push only the tag: the workflow creates the release.
 - npm: trusted publishing only (OIDC, `id-token: write`), in the GitHub environment `npm` (the owner approves each run). No npm token is stored anywhere, and the package's publishing access disallows tokens. The trusted publisher on npmjs.com names `barrator` / `anvil-hammer-mcp`, workflow `release.yml`, environment `npm`, allowed action "npm publish". Requirements: Node.js ≥ 22.14.0, npm ≥ 11.5.1, `repository.url` exactly `git+https://github.com/barrator/anvil-hammer-mcp.git`. A version already on npm is skipped; a refusal prints what to check on npmjs.com.
 - No dependency cache in release builds (`release.yml` sets none). The npm job, which can request the OIDC token, installs and publishes with `--ignore-scripts`: no dependency script runs there.
 - The npm package holds only `dist/`, `README.md`, `LICENSE` and `package.json`; `npm run check:package` (CI and release) checks it and that the installed command starts.
 - `docs/templates.md` is generated from the registry (`npm run docs:templates`); a test fails when it is out of date.
+- **API watch (stage F).** `.github/workflows/api-watch.yml`, weekly and by hand: `scripts/api-watch.mjs` reduces World Anvil's official spec (YAML, many files) to routes with their verbs and schemas with their field names, compares it with `docs/api-reference.json`, and opens an issue "World Anvil API spec changed" or comments on the open one, once per set of differences (a marker in the text). Permissions: `issues: write` only; no checkout, the script and the reference come from the raw URLs at the run's commit. The script has no dependency: its YAML reader covers the spec's subset (checked against PyYAML on all 188 files) and refuses anchors, aliases, tags and bad indentation. A run that cannot read the spec fails. `test_issue` on a manual run drops one route from the reference to test the issue path. The reference changes only by `--write`, in a pull request, after the registry has been checked.
 
 ## Live tests
 

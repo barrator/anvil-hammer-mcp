@@ -30,7 +30,7 @@ The server refuses to start if a key file is missing, empty, or readable or writ
 
 ### 2. Choose where it runs
 
-**On your computer.** This is the simplest way, for Claude Desktop, Claude Code or any MCP client on the same machine. You need [Node.js](https://nodejs.org) 24 or newer; the server itself comes from npm through `npx`, so there is nothing else to install. `npx -y anvil-hammer-mcp` runs the latest version, and `npx -y anvil-hammer-mcp@1.0.0` a fixed one.
+**On your computer.** This is the simplest way, for Claude Desktop, Claude Code or any MCP client on the same machine. You need [Node.js](https://nodejs.org) 24 or newer; the server itself comes from npm through `npx`, so there is nothing else to install. `npx -y anvil-hammer-mcp` runs the latest version, and `npx -y anvil-hammer-mcp@1.1.0` a fixed one.
 
 For Claude Code, run:
 
@@ -64,12 +64,12 @@ Both examples point to an `access.json` file: create it in step 3 before the fir
 
 **On your own server, as a Claude connector.** This is what I use, because it makes the same server available in Claude on the web, on the desktop, on my phone and in Claude Code. It takes a little more work: a Linux server with Docker, a domain name, and a reverse proxy that handles HTTPS. In short:
 
-1. Copy the `deploy/` folder of this repository to the server and fill in `.env` (your public address, and the version to run, `1.0.0`).
+1. Copy the `deploy/` folder of this repository to the server and fill in `.env` (your public address, and the version to run, `1.1.0`).
 2. Put your two keys in `secrets/`, choose a sign-in passphrase, and store only its hash, computed with the image's `hash-passphrase` command.
 3. Start it with `docker compose up -d`, then check the World Anvil connection with the `check` command.
 4. In Claude, add a custom connector with the address `https://your-server/mcp`, and sign in with your passphrase.
 
-The image is `ghcr.io/barrator/anvil-hammer-mcp:1.0.0` (x86_64). Every step, with the exact commands, is in [docs/deployment.md](docs/deployment.md).
+The image is `ghcr.io/barrator/anvil-hammer-mcp:1.1.0` (x86_64). Every step, with the exact commands, is in [docs/deployment.md](docs/deployment.md).
 
 ### 3. Give the assistant write access to a world
 
@@ -133,7 +133,7 @@ Some limits come from World Anvil's API, and some are choices I made on purpose.
 
 It is not a shared service. Each installation uses its owner's own keys, for their own worlds. It never passes keys around and must not be offered to other people: World Anvil's API licence forbids it, and it would put their tokens at risk. The licence also forbids commercial use without World Anvil's authorization.
 
-It has no search yet; that is planned for the next version. It cannot upload images, because the API has no way to do it, but it can use images already uploaded on the site. It reads and updates worlds, but never creates or deletes one.
+It cannot upload images, because the API has no way to do it, but it can use images already uploaded on the site. It reads and updates worlds, but never creates or deletes one. Its search works from a local index that the assistant refreshes on request: changes made on the site are found after the next refresh, not before.
 
 Some data is read-only through this server, whatever the API allows: your profile (and only a short, fixed list of its fields is ever shown, never your tokens or personal details), your block templates, marker types, RPG systems, and manuscripts with their parts. Creating variable collections is disabled, because a collection created through the API could not be read back. Eras have no route in the API at all; they can only be read inside their timeline.
 
