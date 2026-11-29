@@ -310,6 +310,25 @@ const location: Record<string, FieldDef> = Object.fromEntries(
   Object.entries(settlement).filter(([k]) => k !== "children"),
 );
 
+/**
+ * Inverse relations World Anvil computes from other articles' links: lists of
+ * references (id, title…), seen at granularity 2 on hand-made articles (owner's
+ * reads, 2026-11-29). Unverified and read-only, like every field seen only on
+ * read; a write that gives one is refused and points to the link to set instead.
+ */
+const inverse = (of: string) =>
+  base({
+    kind: "refs",
+    refType: "article",
+    writable: false,
+    writeRefusal: `it is computed by World Anvil from the links of other articles (${of}); set that link on the other article instead.`,
+    note: `Inverse relation computed by World Anvil (${of}); seen on hand-made articles at granularity 2. Read-only.`,
+  });
+// Not on new location articles (E1 types run), so not copied into location above.
+settlement.claimedCapitals = inverse("organizations that name this settlement as their capital");
+settlement.includedOrganizations = inverse("organizations linked to this settlement");
+organization.familymembers = inverse("people who name this organization as their family");
+
 export const TEMPLATES: Record<string, TemplateDef> = {
   person: { description: "Person (character) template.", probed: true, fields: person },
   organization: {

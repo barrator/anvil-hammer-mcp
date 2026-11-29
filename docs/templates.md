@@ -4,7 +4,7 @@ Generated from the registry (`src/registry/`) by `npm run docs:templates`. Do no
 
 Every article has the generic fields below; each template adds its own. **verified** means a live test saw the field in a real World Anvil response at granularity 2 in the test world; **kind inferred** means the kind comes from the name or the spec and no real value confirmed it yet. Probed templates refuse unknown fields in `wa_create_article` and `wa_update_article`; other templates accept them with a warning.
 
-Templates: location (43 fields), organization (58 fields), person (123 fields), rank (25 fields), settlement (44 fields).
+Templates: location (43 fields), organization (59 fields), person (123 fields), rank (25 fields), settlement (46 fields).
 
 ## Generic article fields
 
@@ -168,6 +168,7 @@ Quirk: `type` needs an internal type ID; a type name is silently ignored.
 | `executive` | text (BBCode) |  | verified, kind inferred | read, write |
 | `exports` | text (BBCode) |  | verified, kind inferred | read, write |
 | `familyleader` | ref | article | verified, kind inferred | read, write |
+| `familymembers` | refs | article | unverified, kind inferred | read-only |
 | `flag` | ref | image | verified | read, write |
 | `foreignrelations` | text (BBCode) |  | verified, kind inferred | read, write |
 | `formation` | text (BBCode) |  | verified, kind inferred | read, write |
@@ -383,6 +384,7 @@ Settlement template. Probed: unknown fields are refused.
 | `areaSize` | string |  | verified, kind inferred | read, write |
 | `assets` | text (BBCode) |  | verified, kind inferred | read, write |
 | `children` | refs | article | verified | read, write |
+| `claimedCapitals` | refs | article | unverified, kind inferred | read-only |
 | `climate` | text (BBCode) |  | verified, kind inferred | read, write |
 | `constructed` | string |  | verified, kind inferred | read, write |
 | `contents` | text (BBCode) |  | verified, kind inferred | read, write |
@@ -401,6 +403,7 @@ Settlement template. Probed: unknown fields are refused.
 | `government` | text (BBCode) |  | verified, kind inferred | read, write |
 | `guilds` | text (BBCode) |  | verified, kind inferred | read, write |
 | `hazards` | text (BBCode) |  | verified, kind inferred | read, write |
+| `includedOrganizations` | refs | article | unverified, kind inferred | read-only |
 | `industry` | text (BBCode) |  | verified, kind inferred | read, write |
 | `infrastructure` | text (BBCode) |  | verified, kind inferred | read, write |
 | `localizedPhenomena` | text (BBCode) |  | verified, kind inferred | read, write |

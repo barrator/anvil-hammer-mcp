@@ -345,11 +345,15 @@ describe("registry", () => {
   it("marks every probed template field verified, with kinds confirmed only where a value was seen", () => {
     const templates = REGISTRY.article!.templates!;
     const probe = LIVE_OBSERVED.article!.templates!;
+    // Fields seen only on read (inverse relations): unverified, read-only, outside the probe list.
+    const readOnly = (d: { writable?: false; writeRefusal?: string }) =>
+      d.writable === false && d.writeRefusal !== undefined;
     for (const name of ["person", "organization", "settlement", "rank", "location"]) {
       const t = templates[name]!;
       expect(t.probed, name).toBe(true);
-      expect(Object.keys(t.fields).sort(), name).toEqual([...probe[name]!.fields].sort());
-      for (const [f, d] of Object.entries(t.fields)) {
+      const probed = Object.entries(t.fields).filter(([, d]) => !readOnly(d));
+      expect(probed.map(([k]) => k).sort(), name).toEqual([...probe[name]!.fields].sort());
+      for (const [f, d] of probed) {
         expect(d.status, `${name}.${f}`).toBe("verified");
         expect(d.kindConfirmed, `${name}.${f}`).toBe(f in probe[name]!.kinds ? true : false);
       }
@@ -369,10 +373,26 @@ describe("registry", () => {
     // Location (E1 types run): settlement's fields without children; history stays generic.
     expect(Object.keys(templates.location!.fields).sort()).toEqual(
       Object.keys(templates.settlement!.fields)
-        .filter((k) => k !== "children")
+        .filter((k) => !["children", "claimedCapitals", "includedOrganizations"].includes(k))
         .sort(),
     );
     expect(templates.location!.fields).not.toHaveProperty("history");
+    // Inverse relations seen on hand-made articles: unverified, read-only, refused with the reason.
+    for (const [t, f] of [
+      ["organization", "familymembers"],
+      ["settlement", "claimedCapitals"],
+      ["settlement", "includedOrganizations"],
+    ] as const)
+      expect(templates[t]!.fields[f], `${t}.${f}`).toMatchObject({
+        kind: "refs",
+        status: "unverified",
+        writable: false,
+        writeRefusal: expect.stringMatching(
+          /computed by World Anvil from the links of other articles/,
+        ),
+      });
+    for (const f of ["claimedCapitals", "includedOrganizations"])
+      expect(templates.location!.fields, f).not.toHaveProperty(f);
     expect(templates.location!.fields.type).toMatchObject({ refType: "internal" });
   });
 
