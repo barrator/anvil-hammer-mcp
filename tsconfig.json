@@ -13,5 +13,5 @@
     "outDir": "dist",
     "sourceMap": true
   },
-  "include": ["src", "test", "live", "*.config.ts"]
+  "include": ["src", "test", "live", "scripts", "*.config.ts"]
 }

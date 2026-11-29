@@ -21,4 +21,12 @@ export default tseslint.config(
     files: ["live/**/*.ts"],
     rules: { "no-console": "off" },
   },
+  {
+    // Maintenance scripts run by hand or in CI with Node.js (not part of the package).
+    files: ["scripts/**/*.mjs"],
+    languageOptions: {
+      globals: { process: "readonly", console: "readonly", fetch: "readonly", URL: "readonly" },
+    },
+    rules: { "no-console": "off" },
+  },
 );

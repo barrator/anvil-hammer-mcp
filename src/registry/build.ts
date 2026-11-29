@@ -29,6 +29,30 @@ export const probe = (kind: FieldKind, extra: Partial<FieldDef> = {}): FieldDef 
 
 export const bb = (extra: Partial<FieldDef> = {}) => spec("string", { bbcode: true, ...extra });
 
+/**
+ * A field World Anvil returns but ignores when it is sent (seen in live use):
+ * read-only, never set by a create default, and a write that gives it is
+ * refused with the reason instead of being dropped silently.
+ */
+export const ignoredWhenSent = (kind: FieldKind, where: string): FieldDef =>
+  spec(kind, {
+    writable: false,
+    writeRefusal: `World Anvil returns it but does not store the value sent (${where}); change it on the site.`,
+    note: `Read only: World Anvil returns it but ignores the value sent (${where}).`,
+  });
+
+/**
+ * A field that comes back empty on every real element read so far, and that
+ * no live write has shown to be stored: read-only like ignoredWhenSent, with a
+ * reason that says only what is known.
+ */
+export const neverConfirmedStored = (kind: FieldKind, what: string): FieldDef =>
+  spec(kind, {
+    writable: false,
+    writeRefusal: `it comes back empty on every real ${what} read so far, and no live write has shown that World Anvil stores it; change it on the site.`,
+    note: `Read only: empty on every real ${what} read so far (E1 coverage run), never confirmed by a write.`,
+  });
+
 /** Why a field seen only in read responses is refused on write. */
 export const NOT_YET_WRITABLE =
   "it has only been seen in read responses (E1 live runs); it becomes writable only on a real need, once a live write test confirms that World Anvil stores it.";

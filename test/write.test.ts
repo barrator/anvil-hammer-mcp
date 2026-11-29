@@ -47,7 +47,9 @@ describe("safe defaults", () => {
       data: { title: "S", world: { id: EDIT_WORLD } },
     });
     expect(viaGeneric.isError, viaGeneric.text).toBe(false);
-    expect(lastPut(fake.calls)).toMatchObject({ state: "private", isDraft: true });
+    // Secrets: isDraft is never stored by World Anvil, so it is not sent.
+    expect(lastPut(fake.calls)).toMatchObject({ state: "private" });
+    expect(lastPut(fake.calls)).not.toHaveProperty("isDraft");
   });
 
   it("applies only the defaults a type supports", async () => {

@@ -9,6 +9,8 @@
 import {
   COMMON,
   bb,
+  ignoredWhenSent,
+  neverConfirmedStored,
   notes,
   parent,
   ref,
@@ -31,19 +33,9 @@ const image = (extra: Partial<FieldDef> = {}) =>
   ref("image", { note: "Reference to an image already uploaded on World Anvil.", ...extra });
 /** Seen in the E1 types run (2026-11-28): sent on create, never stored. */
 /** Notebooks, note sections, block folders: state and isDraft are read back, but values sent are ignored. */
-const VISIBILITY_IGNORED =
-  "World Anvil returns it but does not store the value sent (E1 types runs); change it on the site.";
 const readOnlyVisibility = (): Record<string, FieldDef> => ({
-  state: spec("string", {
-    writable: false,
-    writeRefusal: VISIBILITY_IGNORED,
-    note: "Read only: World Anvil returns it but ignores the value sent (E1 types runs).",
-  }),
-  isDraft: spec("boolean", {
-    writable: false,
-    writeRefusal: VISIBILITY_IGNORED,
-    note: "Read only: World Anvil returns it but ignores the value sent (E1 types runs).",
-  }),
+  state: ignoredWhenSent("string", "E1 live tests"),
+  isDraft: ignoredWhenSent("boolean", "E1 live tests"),
 });
 const VISIBILITY_READ_ONLY =
   "state and isDraft come back on read (null on a new element), but the values sent are not stored (E1 types runs): read-only here, and a write that gives them is refused.";
@@ -84,6 +76,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     parents: [],
     fields: {
       ...COMMON,
+      isDraft: neverConfirmedStored("boolean", "map"),
       title: spec("string", { requiredOnCreate: true }),
       world: ref("world", { requiredOnCreate: true }),
       image: image({ requiredOnCreate: true }),
@@ -107,6 +100,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       markers: refs("marker", { writable: false }),
     },
     quirks: [
+      "isDraft comes back empty on every real map read so far (E1 coverage run) and no write confirmed it is stored: read-only, nothing is sent by default, and a write that gives it is refused.",
       "A map needs an image already uploaded on the site; the API cannot upload images (from notes).",
     ],
   }),
@@ -159,6 +153,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
     parents: [parent("map", "map", "2"), parent("group", "markergroup", "2")],
     fields: {
       ...COMMON,
+      isDraft: neverConfirmedStored("boolean", "marker"),
       title: spec("string", { requiredOnCreate: true }),
       map: ref("map", { requiredOnCreate: true }),
       world: world(),
@@ -197,7 +192,10 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       targetCategory: ref("category"),
       targetHistoricalEntry: ref("history"),
     },
-    quirks: ["Markers are also listed per marker group (markergroup/markers)."],
+    quirks: [
+      "isDraft comes back empty on every real marker read so far (E1 coverage run) and no write confirmed it is stored: read-only, nothing is sent by default, and a write that gives it is refused.",
+      "Markers are also listed per marker group (markergroup/markers).",
+    ],
   }),
 
   markertype: {

@@ -1,7 +1,15 @@
 {
   "name": "anvil-hammer-mcp",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "A safe MCP server for reading and enriching your own World Anvil worlds.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "world-anvil",
+    "worldanvil",
+    "worldbuilding",
+    "claude"
+  ],
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -17,6 +25,14 @@
     "type": "git",
     "url": "git+https://github.com/barrator/anvil-hammer-mcp.git"
   },
+  "homepage": "https://github.com/barrator/anvil-hammer-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/barrator/anvil-hammer-mcp/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
@@ -31,7 +47,10 @@
     "test:live:content": "vitest run --config vitest.live.config.ts live/content.live.test.ts",
     "test:live:coverage": "vitest run --config vitest.live.config.ts live/coverage.live.test.ts",
     "test:live:timeline": "vitest run --config vitest.live.config.ts live/timeline.live.test.ts",
-    "test:live:types": "vitest run --config vitest.live.config.ts live/types.live.test.ts"
+    "test:live:types": "vitest run --config vitest.live.config.ts live/types.live.test.ts",
+    "check:package": "node scripts/check-package.mjs",
+    "docs:templates": "WA_WRITE_TEMPLATES_DOC=1 vitest run test/templates-doc.test.ts",
+    "privacy-scan": "node scripts/privacy-scan.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

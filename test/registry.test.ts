@@ -320,6 +320,17 @@ describe("registry", () => {
     // Ignored on create in the E1 types runs.
     expect(REGISTRY.note!.fields).not.toHaveProperty("state");
     expect(REGISTRY.note!.fields).not.toHaveProperty("isDraft");
+    // Secrets (owner's check), maps and markers (always empty, never confirmed by a write):
+    // isDraft is read-only, never sent by default, refused on write.
+    for (const name of ["secret", "map", "marker"])
+      expect(REGISTRY[name]!.fields.isDraft, name).toMatchObject({
+        writable: false,
+        writeRefusal: expect.any(String),
+      });
+    expect(REGISTRY.map!.fields.isDraft!.writeRefusal).toMatch(/no live write has shown/);
+    // Layers, marker groups and blocks: never observed, unchanged.
+    for (const name of ["layer", "markergroup", "block"])
+      expect(REGISTRY[name]!.fields.isDraft?.writable, name).not.toBe(false);
     // Returned on read but not stored when sent (E1 types runs): read-only, refused on write.
     for (const name of ["notebook", "notesection", "blockfolder"])
       for (const k of ["state", "isDraft"])
@@ -334,11 +345,15 @@ describe("registry", () => {
   it("marks every probed template field verified, with kinds confirmed only where a value was seen", () => {
     const templates = REGISTRY.article!.templates!;
     const probe = LIVE_OBSERVED.article!.templates!;
+    // Fields seen only on read (inverse relations): unverified, read-only, outside the probe list.
+    const readOnly = (d: { writable?: false; writeRefusal?: string }) =>
+      d.writable === false && d.writeRefusal !== undefined;
     for (const name of ["person", "organization", "settlement", "rank", "location"]) {
       const t = templates[name]!;
       expect(t.probed, name).toBe(true);
-      expect(Object.keys(t.fields).sort(), name).toEqual([...probe[name]!.fields].sort());
-      for (const [f, d] of Object.entries(t.fields)) {
+      const probed = Object.entries(t.fields).filter(([, d]) => !readOnly(d));
+      expect(probed.map(([k]) => k).sort(), name).toEqual([...probe[name]!.fields].sort());
+      for (const [f, d] of probed) {
         expect(d.status, `${name}.${f}`).toBe("verified");
         expect(d.kindConfirmed, `${name}.${f}`).toBe(f in probe[name]!.kinds ? true : false);
       }
@@ -358,10 +373,26 @@ describe("registry", () => {
     // Location (E1 types run): settlement's fields without children; history stays generic.
     expect(Object.keys(templates.location!.fields).sort()).toEqual(
       Object.keys(templates.settlement!.fields)
-        .filter((k) => k !== "children")
+        .filter((k) => !["children", "claimedCapitals", "includedOrganizations"].includes(k))
         .sort(),
     );
     expect(templates.location!.fields).not.toHaveProperty("history");
+    // Inverse relations seen on hand-made articles: unverified, read-only, refused with the reason.
+    for (const [t, f] of [
+      ["organization", "familymembers"],
+      ["settlement", "claimedCapitals"],
+      ["settlement", "includedOrganizations"],
+    ] as const)
+      expect(templates[t]!.fields[f], `${t}.${f}`).toMatchObject({
+        kind: "refs",
+        status: "unverified",
+        writable: false,
+        writeRefusal: expect.stringMatching(
+          /computed by World Anvil from the links of other articles/,
+        ),
+      });
+    for (const f of ["claimedCapitals", "includedOrganizations"])
+      expect(templates.location!.fields, f).not.toHaveProperty(f);
     expect(templates.location!.fields.type).toMatchObject({ refType: "internal" });
   });
 

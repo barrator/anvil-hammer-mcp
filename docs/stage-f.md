@@ -38,3 +38,7 @@ Offline tests per feature; live test of search and of the ID cache in the test w
 - [ ] Trigger the write cap in the test world: is the message clear?
 - [ ] Open the journal: is it readable, and free of keys?
 - [ ] Set an organization type once in the editor; can the assistant then use it by name?
+
+## Notes from stage E
+
+- Discovered-ID cache: on read, the `type` of an organization or a location comes back as a reference with `entityClass` `OrganizationType` or `LocationType`, an `id` and a `title` (built-in names, for example "Family", "Geopolitical, Empire", "Capital"; owner's reads of hand-made articles at granularity 2). This confirms the design: the cache learns `title → id` from articles of accessible worlds. None of these IDs belongs in the repository; they are learned at run time.
