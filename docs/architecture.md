@@ -114,7 +114,7 @@ Maximum writes per hour (default 60), configurable. Beyond it the server refuses
 
 ### Change journal (1.1)
 
-Separate from the technical log. For each write: timestamp, tool, world, element, changed fields with before and after values (summarised for long text), read-back result. JSON Lines. Never contains a key. Default retention 180 days.
+Separate from the technical log. For each write: timestamp, tool, world, element, changed fields with before and after values (summarised for long text), read-back result. JSON Lines. Never contains a key. Default retention 180 days. Values of 200 characters or less are kept whole; longer ones only as length, short SHA-256 and characters added/removed, never an excerpt (format: `docs/journal.md`).
 
 ### Discovered-ID cache (1.1)
 
@@ -152,7 +152,7 @@ A weekly GitHub Actions job downloads the official spec, compares it with the re
 | `config` | Access levels, settings | Low |
 | `backups` | Element copies before modification | **High**: full world content, may include real people's names |
 | `index` | Search index, discovered-ID cache | **High** |
-| `logs` | Technical log, change journal | Medium |
+| `logs` | Technical log, change journal | **High**: the journal keeps short values (titles, names) in clear |
 
 Sensitive volumes: permissions limited to the container user, configurable retention, encrypted off-host backup recommended, and a README note to include them in any privacy impact assessment (e.g. Québec's Law 25).
 

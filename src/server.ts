@@ -10,6 +10,8 @@ import { registerReadTools } from "./tools/read.js";
 import { registerSecretTool, registerTimelineEventTool } from "./tools/upsert.js";
 import { registerWriteTools } from "./tools/write.js";
 import { BackupStore } from "./write/backups.js";
+import { WINDOW_MS, WriteCap } from "./write/cap.js";
+import { ChangeJournal } from "./write/journal.js";
 import type { WriteContext } from "./write/service.js";
 
 export const INSTRUCTIONS =
@@ -30,15 +32,26 @@ export interface ServerDeps {
 
 export function createToolContext(config: Config, deps: ServerDeps = {}): WriteContext {
   const client = new WorldAnvilClient(config.secrets, deps.clientOptions);
+  const redactor = new Redactor([config.secrets.appKey, config.secrets.authToken]);
+  const now = deps.now ?? (() => new Date());
+  const journal = new ChangeJournal(config.logDir, config.journalRetentionDays, redactor, now);
+  journal.prune();
   return {
     backups: new BackupStore(config.backupDir, config.backupRetentionDays, deps.now),
     ids: new IdCache(config.indexDir, deps.now),
+    journal,
+    // The count of the last hour survives a restart: it starts from the journal.
+    writeCap: new WriteCap(
+      config.maxWritesPerHour,
+      now,
+      journal.recentTimes(now().getTime() - WINDOW_MS),
+    ),
     enableDelete: config.enableDelete,
     client,
     access: config.access,
     resolver: new WorldResolver(client),
     sessions: deps.sessions ?? new SessionStore(),
-    redactor: new Redactor([config.secrets.appKey, config.secrets.authToken]),
+    redactor,
     maxResponseChars: config.maxResponseChars,
     tools: config.tools,
   };

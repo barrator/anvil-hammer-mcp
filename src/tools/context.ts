@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { IdCache } from "../ids/cache.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { type Json, WorldAnvilApiError, type WorldAnvilClient } from "../api/client.js";
@@ -91,6 +92,10 @@ function callIds(
   return { world, element, type, parent };
 }
 
+/** The tool being run, for the change journal (one value per call, even when calls overlap). */
+const runningTool = new AsyncLocalStorage<string>();
+export const currentTool = (): string | undefined => runningTool.getStore();
+
 /** Wrap a handler: errors become tool errors, never protocol errors. */
 export function handler<A>(
   ctx: ToolContext,
@@ -103,7 +108,7 @@ export function handler<A>(
     let result: CallToolResult;
     let outcome: Pick<ToolCallRecord, "result" | "error">;
     try {
-      result = await fn(args, state);
+      result = await runningTool.run(tool, () => fn(args, state));
       outcome = result.isError ? { result: "error", error: "tool" } : { result: "ok" };
     } catch (err) {
       result = errorResult(ctx, err);

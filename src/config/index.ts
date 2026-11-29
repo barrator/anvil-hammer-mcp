@@ -5,6 +5,8 @@ import { type AccessPolicy, loadAccessPolicy } from "./access.js";
 import { ConfigError } from "./errors.js";
 import { loadSecrets, type Secrets } from "./secrets.js";
 import { ALL_TOOLS, ESSENTIAL_TOOLS } from "../tools/names.js";
+import { DEFAULT_MAX_WRITES_PER_HOUR } from "../write/cap.js";
+import { DEFAULT_JOURNAL_RETENTION_DAYS } from "../write/journal.js";
 
 export interface Config {
   secrets: Secrets;
@@ -15,6 +17,11 @@ export interface Config {
   /** Absolute path of the index folder (discovered-ID cache; search index from 1.1). */
   indexDir: string;
   backupRetentionDays: number;
+  /** Absolute path of the logs folder: the change journal (hosted mode adds the technical log). */
+  logDir: string;
+  journalRetentionDays: number;
+  /** Writes sent to World Anvil in any rolling hour, all sessions together. */
+  maxWritesPerHour: number;
   /** Expose wa_delete. Off by default. */
   enableDelete: boolean;
   /** Tools to expose (WA_TOOLS); undefined: every tool ("full", the default). */
@@ -25,12 +32,16 @@ type Env = Record<string, string | undefined>;
 
 export const DEFAULT_BACKUP_RETENTION_DAYS = 90;
 
-function intVar(env: Env, name: string, min: number, fallback: number): number {
+function intVar(env: Env, name: string, min: number, fallback: number, max?: number): number {
   const raw = env[name]?.trim();
   if (!raw) return fallback;
   const n = Number(raw);
-  if (!Number.isInteger(n) || n < min)
-    throw new ConfigError(`${name} must be an integer of at least ${min}.`);
+  if (!Number.isInteger(n) || n < min || (max !== undefined && n > max))
+    throw new ConfigError(
+      max === undefined
+        ? `${name} must be an integer of at least ${min}.`
+        : `${name} must be an integer between ${min} and ${max}.`,
+    );
   return n;
 }
 
@@ -86,6 +97,7 @@ export function loadConfig(env: Env = process.env, o: { filesOnly?: boolean } = 
   const access = loadAccessPolicy(env.WA_ACCESS_FILE);
   const explicitDir = env.WA_BACKUP_DIR?.trim();
   const indexDir = env.WA_INDEX_DIR?.trim();
+  const logDir = env.WA_LOG_DIR?.trim();
   return {
     secrets,
     access,
@@ -93,6 +105,15 @@ export function loadConfig(env: Env = process.env, o: { filesOnly?: boolean } = 
     backupDir: explicitDir ? resolve(explicitDir) : defaultBackupDir(env),
     indexDir: indexDir ? resolve(indexDir) : defaultDataDir(env, "index"),
     backupRetentionDays: intVar(env, "WA_BACKUP_RETENTION_DAYS", 1, DEFAULT_BACKUP_RETENTION_DAYS),
+    logDir: logDir ? resolve(logDir) : defaultDataDir(env, "logs"),
+    journalRetentionDays: intVar(
+      env,
+      "WA_JOURNAL_RETENTION_DAYS",
+      1,
+      DEFAULT_JOURNAL_RETENTION_DAYS,
+      3650,
+    ),
+    maxWritesPerHour: intVar(env, "WA_MAX_WRITES_PER_HOUR", 1, DEFAULT_MAX_WRITES_PER_HOUR, 10_000),
     enableDelete: boolVar(env, "WA_ENABLE_DELETE"),
     tools: parseTools(env.WA_TOOLS, boolVar(env, "WA_ENABLE_DELETE")),
   };
