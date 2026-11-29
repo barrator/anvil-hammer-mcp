@@ -1,3 +1,5 @@
+import { LEARN_BUDGET, learnIds } from "../ids/learn.js";
+import { learnFrom } from "../ids/resolve.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Json, WorldAnvilClient } from "../api/client.js";
@@ -46,8 +48,16 @@ const scopeNote = (scope: "account" | "catalog") =>
     ? "Account data (yours, not in a world): read-only through this server."
     : "Shared World Anvil list: read-only through this server.";
 
-function rememberAll(state: SessionState, type: string, items: Json[], worldId?: string) {
+/** Remember listed elements, already filtered by access, and learn their internal IDs. */
+function rememberAll(
+  ctx: ToolContext,
+  state: SessionState,
+  type: string,
+  items: Json[],
+  worldId?: string,
+) {
   for (const it of items) {
+    learnFrom(ctx.ids, type, it);
     const id = typeof it.id === "string" ? it.id : undefined;
     if (!id) continue;
     state.rememberRead(type, id, it);
@@ -141,7 +151,7 @@ async function listWorldArticles(
 ) {
   await checkListParent(ctx, state, "world", worldId);
   const { items, complete } = await ctx.client.listAll("world/articles", worldId, extra);
-  rememberAll(state, "article", items, worldId);
+  rememberAll(ctx, state, "article", items, worldId);
   return { items, complete };
 }
 
@@ -164,7 +174,7 @@ export function registerReadTools(server: McpServer, ctx: ToolContext) {
         const visible = items
           .filter((w) => typeof w.id === "string" && ctx.access.canRead(w.id))
           .map((w) => ({ ...w, accessLevel: ctx.access.levelFor(w.id as string) }));
-        rememberAll(state, "world", visible);
+        rememberAll(ctx, state, "world", visible);
         const f = fields && !fields.includes("accessLevel") ? [...fields, "accessLevel"] : fields;
         return renderList(ctx, "Your worlds.", "user:worlds", visible, {
           offset: 0,
@@ -182,14 +192,48 @@ export function registerReadTools(server: McpServer, ctx: ToolContext) {
         description:
           "Without arguments: the element types this server knows, their verbs, and whether a live test verified " +
           "them. With a type: its fields (required on create, BBCode, hidden, verified or not) and known quirks. " +
-          "With type 'article' and a template: the template's specific fields.",
+          "With type 'article' and a template: the template's specific fields. " +
+          "Without a type it also lists the internal IDs this server has learned (organization and location types…), " +
+          "which writes accept by name. learn_ids: true reads organization, location, settlement and rank articles " +
+          `of the worlds you can read (or of world_id) to learn more, about ${LEARN_BUDGET} per call; call again to continue.`,
         inputSchema: {
           type: z.enum(TYPE_NAMES).optional(),
           template: z.string().trim().min(1).optional().describe("Article template, e.g. person."),
+          learn_ids: z
+            .boolean()
+            .optional()
+            .describe(
+              "Read articles to learn internal IDs (types) by name. Read-only on World Anvil.",
+            ),
+          world_id: idSchema("world").optional().describe("With learn_ids: only this world."),
         },
-        annotations: { readOnlyHint: true, openWorldHint: false },
+        annotations: { readOnlyHint: true, openWorldHint: true },
       },
-      handler(ctx, "wa_describe", async ({ type, template }) => {
+      handler(ctx, "wa_describe", async ({ type, template, learn_ids, world_id }) => {
+        if (learn_ids) {
+          let worlds: string[];
+          if (world_id) {
+            assertWorldReadable(ctx, world_id, "world", world_id);
+            worlds = [world_id];
+          } else {
+            const userId = await ownUserId(ctx.client);
+            const { items } = await ctx.client.listAll("user/worlds", userId);
+            worlds = items
+              .map((w) => w.id)
+              .filter((w): w is string => typeof w === "string" && ctx.access.canRead(w));
+          }
+          const r = await learnIds(ctx, worlds);
+          const lines = [
+            `Read ${r.read} article(s) in ${r.worlds} world(s); learned ${r.learned} new internal ID(s).`,
+            r.left
+              ? `${r.left} article(s) left to read: call again with learn_ids: true to continue.`
+              : "Every article that can carry a type has been read (unchanged ones are skipped next time).",
+          ];
+          return textResult(
+            ctx,
+            [...lines.map(serverLine), JSON.stringify(ctx.ids.summary(), null, 2)].join("\n"),
+          );
+        }
         if (!type) {
           const types = Object.values(REGISTRY).map((t) => ({
             type: t.name,
@@ -209,10 +253,17 @@ export function registerReadTools(server: McpServer, ctx: ToolContext) {
             "Eras have no API route: read them in a timeline at granularity 2 (field eras).",
             "Account data (user, blocktemplate, blocktemplatepart) and shared lists (markertype, rpgsystem) are read-only here.",
             'listedUnder "none": a shared list, no parent_id; "user": your account, no parent_id.',
+            ctx.ids.size
+              ? `Internal IDs learned so far (${ctx.ids.size}): writes accept them by name, e.g. links: {"type": "<title>"}. They are listed after the types.`
+              : "No internal ID learned yet (organization and location types): read such articles, or call wa_describe with learn_ids: true.",
           ];
           return textResult(
             ctx,
-            [...notes.map(serverLine), JSON.stringify(types, null, 2)].join("\n"),
+            [
+              ...notes.map(serverLine),
+              JSON.stringify(types, null, 2),
+              ...(ctx.ids.size ? [JSON.stringify({ learnedIds: ctx.ids.summary() }, null, 2)] : []),
+            ].join("\n"),
           );
         }
         const t = getType(type);
@@ -316,6 +367,8 @@ export function registerReadTools(server: McpServer, ctx: ToolContext) {
         }
 
         state.rememberRead(type, id, element);
+        // Only now, once access is checked: learn the element's internal IDs (types).
+        learnFrom(ctx.ids, type, element);
         const v = view(ctx, t, element, format);
         return renderElement(
           ctx,
@@ -394,7 +447,7 @@ export function registerReadTools(server: McpServer, ctx: ToolContext) {
         const items: Json[] = [];
         if (scopeOf(t) === "world") items.push(...all);
         else for (const i of all) if (await sharedWorldReadable(ctx, state, t, i)) items.push(i);
-        rememberAll(state, type, items, world);
+        rememberAll(ctx, state, type, items, world);
         const views = items.map((i) => view(ctx, t, i, format));
         const where =
           parentType === "none"

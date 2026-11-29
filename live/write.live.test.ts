@@ -51,6 +51,7 @@ async function server(
     access: new AccessPolicy(new Map([[testWorldId, "full_edit"]])),
     maxResponseChars: DEFAULT_MAX_RESPONSE_CHARS,
     backupDir,
+    indexDir: mkdtempSync(join(tmpdir(), "ahm-live-index-")),
     backupRetentionDays: 1,
     enableDelete,
   };

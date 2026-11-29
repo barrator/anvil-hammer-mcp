@@ -120,6 +120,8 @@ The assistant gets these tools. It picks them itself; you just ask in plain lang
 
 The server knows every kind of element in the World Anvil API: worlds, articles and their templates, categories, secrets, subscriber groups, timelines and their events, maps, layers and markers, notebooks and notes, statblocks, variables, canvases, chronicles, images and manuscripts. The API is still in beta and its documentation is incomplete, so I test the server against a real test world. A type or field seen in a real response there is marked as verified; the others are marked unverified, and the assistant can see which is which through `wa_describe`. The fields of each article template are listed in [docs/templates.md](docs/templates.md).
 
+Some values in World Anvil are internal IDs that no route lists, such as the type of an organization ("Family", "Guild, Professional") or of a location ("Capital"). The server learns them from what it reads, keeps them in a small cache, and lets the assistant use them by name: it turns "Family" into the right ID before writing. If a name is unknown, the write is refused, and the message explains how to teach it: set that type once in the World Anvil editor, then let the assistant read the article, or ask it to learn the types of your worlds (`wa_describe` with `learn_ids`). No list of these IDs comes with the project; each installation learns its own.
+
 By default the assistant sees twelve tools, thirteen when delete is enabled. If that is too many for your client, `WA_TOOLS=essential` keeps eight: `wa_describe`, `wa_get`, `wa_list`, `wa_list_worlds`, `wa_list_articles`, `wa_create_article`, `wa_update_article` and `wa_restore`. You can also give a comma-separated list of tool names.
 
 ## What it does not do
@@ -166,23 +168,26 @@ To add to an existing text, the assistant uses `append`: it adds at the end of a
 
 On your computer, the server is configured with these environment variables. The keys are best given as files.
 
-| Variable                      | Purpose                                                                                                          |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `WA_APP_KEY_FILE`             | Path to the file holding the application key. Recommended.                                                       |
-| `WA_AUTH_TOKEN_FILE`          | Path to the file holding the user token. Recommended.                                                            |
-| `WA_APP_KEY`, `WA_AUTH_TOKEN` | The keys themselves. Accepted on your computer only, and less safe: environment variables leak more easily.      |
-| `WA_ACCESS_FILE`              | Optional JSON file of per-world access levels (see step 3).                                                      |
-| `WA_TOOLS`                    | `full` (default), `essential`, or a comma-separated list of tool names.                                          |
-| `WA_MAX_RESPONSE_CHARS`       | Maximum size of a tool answer, in characters. Default 25000.                                                     |
-| `WA_BACKUP_DIR`               | Backups folder. Default `$XDG_DATA_HOME/anvil-hammer-mcp/backups`, or `~/.local/share/anvil-hammer-mcp/backups`. |
-| `WA_BACKUP_RETENTION_DAYS`    | How long backups are kept. Default 90 days.                                                                      |
-| `WA_ENABLE_DELETE`            | `true` offers `wa_delete`. Default `false`.                                                                      |
+| Variable                      | Purpose                                                                                                                       |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `WA_APP_KEY_FILE`             | Path to the file holding the application key. Recommended.                                                                    |
+| `WA_AUTH_TOKEN_FILE`          | Path to the file holding the user token. Recommended.                                                                         |
+| `WA_APP_KEY`, `WA_AUTH_TOKEN` | The keys themselves. Accepted on your computer only, and less safe: environment variables leak more easily.                   |
+| `WA_ACCESS_FILE`              | Optional JSON file of per-world access levels (see step 3).                                                                   |
+| `WA_TOOLS`                    | `full` (default), `essential`, or a comma-separated list of tool names.                                                       |
+| `WA_MAX_RESPONSE_CHARS`       | Maximum size of a tool answer, in characters. Default 25000.                                                                  |
+| `WA_BACKUP_DIR`               | Backups folder. Default `$XDG_DATA_HOME/anvil-hammer-mcp/backups`, or `~/.local/share/anvil-hammer-mcp/backups`.              |
+| `WA_BACKUP_RETENTION_DAYS`    | How long backups are kept. Default 90 days.                                                                                   |
+| `WA_INDEX_DIR`                | Index folder (learned type IDs). Default `$XDG_DATA_HOME/anvil-hammer-mcp/index`, or `~/.local/share/anvil-hammer-mcp/index`. |
+| `WA_ENABLE_DELETE`            | `true` offers `wa_delete`. Default `false`.                                                                                   |
 
 The hosted mode reads its keys from files only and has its own settings (public address, passphrase, port, sign-in and log folders); they are in [docs/deployment.md](docs/deployment.md) and `deploy/env.example`. The server's commands are listed by `anvil-hammer-mcp --help`: `http` starts the hosted mode, `hash-passphrase`, `add-client` and `revoke-all` manage sign-in, `check` tests the World Anvil connection, and `egress-check` shows what the machine can reach.
 
 ## Privacy
 
 The backups are the most sensitive part: they are full copies of your elements, so they hold your world's content, which may name real people. Each backup is a file readable only by you, deleted after 90 days by default. Keep that folder private, and include it in any privacy assessment you have to make.
+
+The index folder holds the learned type IDs: the names of the types, their IDs, and which articles were read to learn them, with their last modification date. It holds no content. Deleting it is harmless; the server learns again as it reads.
 
 The hosted mode keeps a little more: a technical log of tool calls and sign-ins, kept 180 days, which holds world and element IDs and the IP address of each sign-in (never content or keys); the hashes of the sign-in tokens; and your keys, as files. [docs/deployment.md](docs/deployment.md) lists every folder, how sensitive it is, and how to back it up encrypted.
 

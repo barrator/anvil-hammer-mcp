@@ -231,27 +231,45 @@ describe("links and references", () => {
 });
 
 describe("read-back verification", () => {
+  // World Anvil silently ignoring a field (here an invented one, through the fake's ignore option).
+  const ignoreMotto = { ignore: (_t: string, f: string) => f === "motto" };
+
   it("reports fields World Anvil accepted but did not store", async () => {
-    const { call } = await connect();
+    const { call } = await connect({ fake: ignoreMotto });
     const r = await call("wa_create_article", {
       world_id: EDIT_WORLD,
       title: "Guild",
       template: "organization",
-      fields: { type: "Family", motto: "Invented motto" },
+      fields: { motto: "Invented motto", alternativeNames: "Invented names" },
     });
     expect(r.isError, r.text).toBe(false);
-    expect(r.text).toMatch(/WARNING: World Anvil accepted but did NOT store: type/);
-    expect(r.text).toMatch(/Stored: .*motto/);
+    expect(r.text).toMatch(/WARNING: World Anvil accepted but did NOT store: motto/);
+    expect(r.text).toMatch(/Stored: .*alternativeNames/);
   });
 
   it("reports an update that changed nothing as ignored", async () => {
-    const { call } = await connect();
+    const { call } = await connect({ fake: ignoreMotto });
     await call("wa_get", { type: "article", id: "article-edit-0002" });
     const r = await call("wa_update_article", {
       id: "article-edit-0002",
-      fields: { type: "Guild" },
+      fields: { motto: "Invented motto" },
     });
-    expect(r.text).toMatch(/did NOT store: type/);
+    expect(r.text).toMatch(/did NOT store: motto/);
+  });
+
+  it("refuses an organization type given by a name it never learned, before sending", async () => {
+    const { call, fake } = await connect();
+    const r = await call("wa_create_article", {
+      world_id: EDIT_WORLD,
+      title: "Guild",
+      template: "organization",
+      fields: { type: "Family" },
+    });
+    expect(r.text).toMatch(
+      /Refused: type: no type named "Family" is known yet for organization\.type/,
+    );
+    expect(r.text).toMatch(/set this value once on an element of a world this server can read/);
+    expect(fake.calls.filter((c) => c.method === "PUT")).toHaveLength(0);
   });
 
   it("returns id, editor URL and state from the read-back, marked untrusted", async () => {

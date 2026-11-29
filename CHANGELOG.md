@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- Discovered-ID cache: the server learns internal IDs that no route lists (organization and location types…) from what it reads, keeps them in the index folder (`WA_INDEX_DIR`), and accepts them by name in writes (`links: {"type": "Family"}`). An unknown name refuses the write and explains how to teach it. `wa_describe` lists what is known, and `learn_ids: true` reads the typed articles of your worlds to learn more.
+
 ### Changed
 
 - The image also gets the `latest` tag, which follows the most recent stable release (it already did by default; it is now intended). Deployments should still pin a version.

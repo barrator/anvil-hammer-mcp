@@ -118,7 +118,7 @@ Separate from the technical log. For each write: timestamp, tool, world, element
 
 ### Discovered-ID cache (1.1)
 
-Some values need an internal ID that no route lists (e.g. organization types). The server learns them from existing articles (an organization whose type is "Family" reveals that type's ID) and keeps them in a local cache shown by `wa_describe`.
+Some values need an internal ID that no route lists (e.g. organization types). The server learns them from existing articles (an organization whose type is "Family" reveals that type's ID) and keeps them in a local cache shown by `wa_describe`. Type IDs do not depend on the world, so the cache is shared by every world of the installation; writes accept a known type by name.
 
 ### API change detection (1.1)
 
