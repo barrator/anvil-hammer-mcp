@@ -478,9 +478,12 @@ export function createFakeWorldAnvil(data: FakeData = seedData(), options: FakeO
         );
       }
       const id = `created-${path}-${String(++created).padStart(4, "0")}`;
+      // Like World Anvil: an article's entityClass is its template, capitalised ("Organization").
+      const cls =
+        path === "article" && typeof body.templateType === "string" ? body.templateType : path;
       const el: Json = {
         id,
-        entityClass: path[0]!.toUpperCase() + path.slice(1),
+        entityClass: cls[0]!.toUpperCase() + cls.slice(1),
         isWip: path === "article" ? true : undefined,
       };
       for (const [k, v] of Object.entries(body)) if (!ignore(path, k, v)) el[k] = v;

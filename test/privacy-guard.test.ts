@@ -52,6 +52,7 @@ describe("privacy guard", () => {
       "live-test.ledger.json",
       "live-types-report.json",
       "live-search-report.json",
+      "live-batch-report.json",
       ".env",
       "secrets/wa_app_key",
     ])

@@ -45,6 +45,9 @@ export interface FieldChange {
 export interface JournalEntry {
   ts: string;
   tool?: string;
+  /** Writes of a batch: the batch's ID and the operation's rank (from 1). */
+  batch?: string;
+  op?: number;
   action: JournalAction;
   type: string;
   id?: string;
@@ -160,8 +163,11 @@ export class ChangeJournal {
     }
   }
 
-  /** Times (ms) of the writes journaled since `sinceMs` (today's and yesterday's files), to seed the write cap. */
-  recentTimes(sinceMs: number): number[] {
+  /**
+   * Times (ms) of the writes journaled since `sinceMs` (today's and yesterday's
+   * files), to seed the caps: single writes, or batch writes (`batch: true`).
+   */
+  recentTimes(sinceMs: number, batch = false): number[] {
     const times: number[] = [];
     const today = this.now().getTime();
     for (const t of [today - DAY_MS, today]) {
@@ -175,8 +181,10 @@ export class ChangeJournal {
       for (const line of raw.split("\n")) {
         if (!line.trim()) continue;
         try {
-          const at = Date.parse(String((JSON.parse(line) as { ts?: unknown }).ts));
-          if (Number.isFinite(at) && at > sinceMs) times.push(at);
+          const e = JSON.parse(line) as { ts?: unknown; batch?: unknown };
+          const at = Date.parse(String(e.ts));
+          if (Number.isFinite(at) && at > sinceMs && (e.batch !== undefined) === batch)
+            times.push(at);
         } catch {
           // A damaged line is skipped.
         }

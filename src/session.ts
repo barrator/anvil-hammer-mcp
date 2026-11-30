@@ -22,7 +22,34 @@ export interface SeenUpdate {
   readAt: number;
 }
 
+/** One operation of a batch that passed its dry run: what was decided and seen then. */
+export interface PlannedOp {
+  kind: "create" | "update";
+  type: string;
+  id?: string;
+  title?: string;
+  /** The conflict reference: the updateDate seen by the dry run, or its content when there is none. */
+  updateDate?: string;
+  content?: Record<string, unknown>;
+  /** upsert_article that creates: looked up again before the batch runs. */
+  upsert?: { title: string; template: string };
+  makesPublic?: boolean;
+  /** The dry run found nothing to change: the execution sends nothing for it. */
+  skip?: boolean;
+}
+
+/** A batch waiting for its execution, under the hash of its confirmation token (stage G). */
+export interface PendingBatch {
+  world: string;
+  worldTitle?: string;
+  digest: string;
+  expires: number;
+  ops: PlannedOp[];
+}
+
 export class SessionState {
+  /** Hash of a dry run's confirmation token → the batch it confirms (used once). */
+  readonly batches = new Map<string, PendingBatch>();
   /** `${type}:${id}` → last updateDate seen by this session. */
   readonly updateDates = new Map<string, SeenUpdate>();
   /**

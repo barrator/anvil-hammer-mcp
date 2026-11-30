@@ -5,7 +5,11 @@ import { type AccessPolicy, loadAccessPolicy } from "./access.js";
 import { ConfigError } from "./errors.js";
 import { loadSecrets, type Secrets } from "./secrets.js";
 import { ALL_TOOLS, ESSENTIAL_TOOLS } from "../tools/names.js";
-import { DEFAULT_MAX_WRITES_PER_HOUR } from "../write/cap.js";
+import {
+  DEFAULT_BATCH_MAX_OPERATIONS,
+  DEFAULT_MAX_BATCH_WRITES_PER_HOUR,
+  DEFAULT_MAX_WRITES_PER_HOUR,
+} from "../write/cap.js";
 import { DEFAULT_JOURNAL_RETENTION_DAYS } from "../write/journal.js";
 import { DEFAULT_INDEX_RETENTION_DAYS } from "../search/index.js";
 
@@ -27,6 +31,12 @@ export interface Config {
   journalRetentionDays: number;
   /** Writes sent to World Anvil in any rolling hour, all sessions together. */
   maxWritesPerHour: number;
+  /** Writes of batches confirmed by their dry run, per rolling hour: a budget separate from single writes. */
+  maxBatchWritesPerHour: number;
+  /** Operations in one batch, at most. */
+  batchMaxOperations: number;
+  /** auto: ask the user through elicitation before a batch or a delete when the client offers it; off: never. */
+  confirmWithUser: "auto" | "off";
   /** Expose wa_delete. Off by default. */
   enableDelete: boolean;
   /** Tools to expose (WA_TOOLS); undefined: every tool ("full", the default). */
@@ -72,6 +82,13 @@ export function defaultDataDir(env: Env, name: string, home = homedir()): string
   // The XDG spec says relative values must be ignored.
   const base = xdg && isAbsolute(xdg) ? xdg : join(home, ".local", "share");
   return join(base, SERVER_NAME, name);
+}
+
+function confirmVar(env: Env): "auto" | "off" {
+  const raw = env.WA_CONFIRM_WITH_USER?.trim().toLowerCase();
+  if (!raw || raw === "auto") return "auto";
+  if (raw === "off") return "off";
+  throw new ConfigError('WA_CONFIRM_WITH_USER must be "auto" or "off".');
 }
 
 /** WA_TOOLS: "full" (default), "essential", or a comma-separated list of tool names. */
@@ -128,6 +145,21 @@ export function loadConfig(env: Env = process.env, o: { filesOnly?: boolean } = 
       3650,
     ),
     maxWritesPerHour: intVar(env, "WA_MAX_WRITES_PER_HOUR", 1, DEFAULT_MAX_WRITES_PER_HOUR, 10_000),
+    maxBatchWritesPerHour: intVar(
+      env,
+      "WA_MAX_BATCH_WRITES_PER_HOUR",
+      1,
+      DEFAULT_MAX_BATCH_WRITES_PER_HOUR,
+      10_000,
+    ),
+    batchMaxOperations: intVar(
+      env,
+      "WA_BATCH_MAX_OPERATIONS",
+      1,
+      DEFAULT_BATCH_MAX_OPERATIONS,
+      100,
+    ),
+    confirmWithUser: confirmVar(env),
     enableDelete: boolVar(env, "WA_ENABLE_DELETE"),
     tools: parseTools(env.WA_TOOLS, boolVar(env, "WA_ENABLE_DELETE")),
   };

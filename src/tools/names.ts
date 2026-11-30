@@ -12,6 +12,7 @@ export const ALL_TOOLS = [
   "wa_update_article",
   "wa_upsert_secret",
   "wa_upsert_timeline_event",
+  "wa_batch",
   "wa_restore",
   "wa_delete",
 ] as const;

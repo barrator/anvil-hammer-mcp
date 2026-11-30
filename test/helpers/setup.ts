@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { ElicitRequestSchema, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import { parseAccessConfig } from "../../src/config/access.js";
 import type { Config } from "../../src/config/index.js";
 import { createServer } from "../../src/server.js";
@@ -32,6 +33,9 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     logDir: mkdtempSync(join(tmpdir(), "ahm-logs-")),
     journalRetentionDays: 180,
     maxWritesPerHour: 60,
+    maxBatchWritesPerHour: 300,
+    batchMaxOperations: 25,
+    confirmWithUser: "auto",
     indexSecrets: true,
     indexRetentionDays: 90,
     enableDelete: false,
@@ -47,6 +51,9 @@ export async function connect(
     /** Share one fake World Anvil between two servers (two MCP sessions). */
     shared?: ReturnType<typeof createFakeWorldAnvil>;
     now?: () => Date;
+    /** A client that declares form elicitation and answers with this (stage G confirmations). */
+    elicit?: (message: string) => ElicitResult | Promise<ElicitResult>;
+    confirmTimeoutMs?: number;
   } = {},
 ) {
   const fake = opts.shared ?? createFakeWorldAnvil(opts.data ?? seedData(), opts.fake);
@@ -56,16 +63,29 @@ export async function connect(
     clientOptions: { fetch: fake.fetch, minIntervalMs: 0, backoffBaseMs: 1, backoffMaxMs: 5 },
     sessions,
     now: opts.now,
+    confirmTimeoutMs: opts.confirmTimeoutMs,
   });
   const [a, b] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "test", version: "0" });
+  const elicited: string[] = [];
+  const client = new Client(
+    { name: "test", version: "0" },
+    opts.elicit ? { capabilities: { elicitation: { form: {} } } } : {},
+  );
+  if (opts.elicit) {
+    const answer = opts.elicit;
+    client.setRequestHandler(ElicitRequestSchema, async (req) => {
+      const message = String(req.params.message);
+      elicited.push(message);
+      return answer(message);
+    });
+  }
   await Promise.all([server.connect(a), client.connect(b)]);
   const call = async (name: string, args: Record<string, unknown> = {}) => {
     const r = await client.callTool({ name, arguments: args });
     const content = r.content as { type: string; text: string }[];
     return { isError: r.isError === true, text: content.map((c) => c.text).join("\n") };
   };
-  return { client, call, fake, sessions, config };
+  return { client, call, fake, sessions, config, elicited };
 }
 
 /** Parse the JSON inside the first untrusted block. */

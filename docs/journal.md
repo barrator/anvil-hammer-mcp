@@ -22,6 +22,7 @@ Each line is a JSON object (JSON Lines). Keys that do not apply are left out.
 |---|---|
 | `ts` | When the outcome was known, ISO 8601 in UTC. |
 | `tool` | The tool that made the write. |
+| `batch`, `op` | Writes of a batch (`wa_batch`): the batch's ID (12 hex digits, derived from its confirmation token, never the token itself) and the operation's rank, from 1. The batch's writes are counted in their own hourly budget. |
 | `action` | `create`, `update`, `restore` (an existing element put back from a backup), `recreate` (a deleted element created again from its backup, with a new ID), `delete`. |
 | `type` | Element type (`article`, `secret`, `history`…). |
 | `id` | Element ID. For a create, the new ID, once World Anvil returned it. |

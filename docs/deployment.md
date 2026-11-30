@@ -42,7 +42,7 @@ sudo nano .env
 - `WA_PUBLIC_URL`: the public https address, origin only, for example `https://wa.203-0-113-7.sslip.io`. The MCP URL for Claude is this address followed by `/mcp`.
 - `ANVIL_HAMMER_VERSION`: the image version to run, a release tag without the `v` (for example `1.1.0`).
 - `WA_HTTP_PORT`: the port on `127.0.0.1` where the reverse proxy reaches the gateway (default 8080). Pick a free one if 8080 is taken.
-- Memory and CPU limits (defaults: 256 MB and 1 CPU for the server, 64 MB and half a CPU for the gateway), retention periods, `WA_MAX_WRITES_PER_HOUR` (writes sent to World Anvil in any hour, all sessions together; default 60), `WA_INDEX_SECRETS` (`false` keeps secrets out of the search index; by default their text is stored in clear in `data/index`), and `WA_ENABLE_DELETE` (keep `false` unless you need deletion).
+- Memory and CPU limits (defaults: 256 MB and 1 CPU for the server, 64 MB and half a CPU for the gateway), retention periods, `WA_MAX_WRITES_PER_HOUR` (writes sent to World Anvil in any hour, all sessions together; default 60), `WA_MAX_BATCH_WRITES_PER_HOUR` (writes of confirmed batches, counted apart; default 300), `WA_BATCH_MAX_OPERATIONS` (default 25), `WA_CONFIRM_WITH_USER` (`auto`: ask before a batch or a delete when the client supports it; Claude on claude.ai does not today), `WA_INDEX_SECRETS` (`false` keeps secrets out of the search index; by default their text is stored in clear in `data/index`), and `WA_ENABLE_DELETE` (keep `false` unless you need deletion).
 
 `.env` holds no secret. The two internal networks use `10.213.70.0/29` and `10.213.71.0/29`. If they collide with networks on your host, change them in `docker-compose.yml` **and** the matching addresses in `gateway/nginx.conf`.
 
