@@ -61,6 +61,7 @@ Prefix `wa_`. World IDs are always checked against the access configuration befo
 | `wa_upsert_secret` | Create or update a secret, attached to an article, optionally restricted to subscriber groups. |
 | `wa_upsert_timeline_event` | Create or update a dated history event in a timeline, linked to articles. |
 | `wa_restore` | Restore an element from one of its backups; lists available backups when none is given. |
+| `wa_batch` | Several creates, updates and upserts on one world: a dry run first, then the run with the dry run's token, and the user's approval when the client supports elicitation. Own hourly budget. (1.2) |
 
 ### Tool groups
 

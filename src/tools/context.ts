@@ -17,6 +17,8 @@ export interface ToolContext {
   ids: IdCache;
   /** Search index, shared by every session (one file per world). */
   search: SearchIndex;
+  /** The server's clock (tests set it). */
+  now: () => Date;
   access: AccessPolicy;
   resolver: WorldResolver;
   sessions: SessionStore;
@@ -100,18 +102,24 @@ const runningTool = new AsyncLocalStorage<string>();
 export const currentTool = (): string | undefined => runningTool.getStore();
 
 /** Wrap a handler: errors become tool errors, never protocol errors. */
+/** What a tool handler gets from the SDK beyond its arguments. */
+export interface CallExtra {
+  sessionId?: string;
+  requestId?: string | number;
+}
+
 export function handler<A>(
   ctx: ToolContext,
   tool: string,
-  fn: (args: A, state: SessionState) => Promise<CallToolResult>,
+  fn: (args: A, state: SessionState, extra: CallExtra) => Promise<CallToolResult>,
 ) {
-  return async (args: A, extra: { sessionId?: string }): Promise<CallToolResult> => {
+  return async (args: A, extra: CallExtra): Promise<CallToolResult> => {
     const state = ctx.sessions.get(extra.sessionId);
     const started = performance.now();
     let result: CallToolResult;
     let outcome: Pick<ToolCallRecord, "result" | "error">;
     try {
-      result = await runningTool.run(tool, () => fn(args, state));
+      result = await runningTool.run(tool, () => fn(args, state, extra));
       outcome = result.isError ? { result: "error", error: "tool" } : { result: "ok" };
     } catch (err) {
       result = errorResult(ctx, err);

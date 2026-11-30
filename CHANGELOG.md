@@ -2,6 +2,14 @@
 
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `wa_batch`: up to 25 creates, updates and upserts on one world in one go (`WA_BATCH_MAX_OPERATIONS`). A dry run always comes first and returns a token valid 10 minutes, once, for that exact list; each element is checked again before it is written, backed up and read back; the batch stops at the first refusal unless asked to continue. `upsert_article` updates the one article of the same template with that exact title, or creates it, so a population batch can run twice without duplicates. Batch writes have their own hourly budget (`WA_MAX_BATCH_WRITES_PER_HOUR`, 300); the 60 single writes per hour are unchanged.
+- Confirmation by the user: when the MCP client supports elicitation, a batch and each delete are approved by the user first, from a summary; anything but a yes writes nothing (`WA_CONFIRM_WITH_USER=auto|off`). Without elicitation, a batch relies on its token, which the assistant obtains itself: it guards against mistakes, it is not an approval.
+- `remove_sidebar_lines` on updates: remove `--Key::Value--` lines by key without rewriting the rest of the text.
+
 ## [1.1.0] - 2026-11-29
 
 Search, a write cap and a change journal, and types given by name.

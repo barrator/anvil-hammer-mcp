@@ -8,12 +8,14 @@ import { Redactor } from "./redact.js";
 import { WorldResolver } from "./resolver.js";
 import { SessionStore } from "./session.js";
 import { registerReadTools } from "./tools/read.js";
+import { registerBatchTool } from "./tools/batch.js";
 import { registerSearchTool } from "./tools/search.js";
 import { registerSecretTool, registerTimelineEventTool } from "./tools/upsert.js";
 import { registerWriteTools } from "./tools/write.js";
 import { BackupStore } from "./write/backups.js";
 import { WINDOW_MS, WriteCap } from "./write/cap.js";
 import { ChangeJournal } from "./write/journal.js";
+import { CONFIRM_TIMEOUT_MS } from "./tools/confirm.js";
 import type { WriteContext } from "./write/service.js";
 
 export const INSTRUCTIONS =
@@ -31,6 +33,8 @@ export interface ServerDeps {
   clientOptions?: ClientOptions;
   sessions?: SessionStore;
   now?: () => Date;
+  /** How long to wait for the user's answer to a confirmation (tests shorten it). */
+  confirmTimeoutMs?: number;
 }
 
 export function createToolContext(config: Config, deps: ServerDeps = {}): WriteContext {
@@ -51,6 +55,7 @@ export function createToolContext(config: Config, deps: ServerDeps = {}): WriteC
     backups: new BackupStore(config.backupDir, config.backupRetentionDays, deps.now),
     ids: new IdCache(config.indexDir, deps.now),
     search,
+    now,
     journal,
     // The count of the last hour survives a restart: it starts from the journal.
     writeCap: new WriteCap(
@@ -58,6 +63,16 @@ export function createToolContext(config: Config, deps: ServerDeps = {}): WriteC
       now,
       journal.recentTimes(now().getTime() - WINDOW_MS),
     ),
+    // Batches have a budget of their own, so they never use up the single-write cap.
+    batchCap: new WriteCap(
+      config.maxBatchWritesPerHour,
+      now,
+      journal.recentTimes(now().getTime() - WINDOW_MS, true),
+      { what: "batch write(s) sent to World Anvil", setting: "WA_MAX_BATCH_WRITES_PER_HOUR" },
+    ),
+    batchMaxOperations: config.batchMaxOperations,
+    confirmWithUser: config.confirmWithUser,
+    confirmTimeoutMs: deps.confirmTimeoutMs ?? CONFIRM_TIMEOUT_MS,
     enableDelete: config.enableDelete,
     client,
     access: config.access,
@@ -84,6 +99,7 @@ export function createServerForContext(ctx: WriteContext): McpServer {
   registerWriteTools(server, ctx);
   registerSecretTool(server, ctx);
   registerTimelineEventTool(server, ctx);
+  registerBatchTool(server, ctx);
   return server;
 }
 

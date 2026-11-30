@@ -20,13 +20,20 @@ import {
   type JournalEntry,
   fieldChanges,
 } from "./journal.js";
-import { type TextOptions, mentionTargetType, newMentions, prepareText } from "./text.js";
+import {
+  type TextOptions,
+  mentionTargetType,
+  newMentions,
+  prepareText,
+  removeSidebarLines,
+} from "./text.js";
 import { learnFrom, resolveInternalNames } from "../ids/resolve.js";
 import {
   type Comparison,
   ValidationError,
   applyCreateDefaults,
   compareReadBack,
+  isTextField,
   knownFields,
   outgoingLinks,
   referencesIn,
@@ -39,9 +46,23 @@ export interface WriteContext extends ToolContext {
   backups: import("./backups.js").BackupStore;
   /** One line per write sent, whatever its outcome. */
   journal: ChangeJournal;
-  /** Writes per rolling hour, shared by every session. */
+  /** Single writes per rolling hour, shared by every session. */
   writeCap: WriteCap;
+  /** Writes of batches confirmed by their dry run, per rolling hour: a budget of its own. */
+  batchCap: WriteCap;
+  /** Operations in one batch, at most (WA_BATCH_MAX_OPERATIONS). */
+  batchMaxOperations: number;
+  /** Ask the user through elicitation before a batch or a delete, when the client offers it. */
+  confirmWithUser: "auto" | "off";
+  confirmTimeoutMs: number;
   enableDelete: boolean;
+}
+
+/** A write made as one operation of a batch: counted in the batch budget, journaled with the batch. */
+export interface BatchRef {
+  batch: string;
+  /** 1-based rank of the operation in the batch. */
+  op: number;
 }
 
 export interface PlannedCall {
@@ -145,7 +166,11 @@ async function checkSharedReference(
   }
 }
 
-async function readCurrent(ctx: WriteContext, def: TypeDef, id: string): Promise<Json | undefined> {
+export async function readCurrent(
+  ctx: WriteContext,
+  def: TypeDef,
+  id: string,
+): Promise<Json | undefined> {
   try {
     return await ctx.client.request<Json>("GET", def.path, {
       id,
@@ -233,6 +258,8 @@ function checkConflict(
   id: string,
   current: Json,
   expected?: string,
+  /** Content seen by a batch's dry run, for elements without updateDate (instead of the session's last read). */
+  baselineContent?: Json,
 ) {
   const now = normalizeUpdateDate(current.updateDate);
   if (now === undefined) {
@@ -241,7 +268,7 @@ function checkConflict(
         `Refused: ${type} "${id}" has no updateDate, so expected_update_date cannot be checked. Read it again with wa_get, then retry without it.`,
       );
     }
-    const seen = state.lastContent(type, id);
+    const seen = baselineContent ?? state.lastContent(type, id);
     if (!seen) {
       throw new ToolError(
         `Refused: ${type} "${id}" has not been read in this session. Read it first with wa_get, then retry.`,
@@ -341,8 +368,13 @@ const errorKind = (err: unknown) => (err instanceof WorldAnvilApiError ? err.kin
  * Before anything is backed up or sent: the write cap, and a journal that can
  * be appended to (every write sent is journaled). Neither counts the write.
  */
-function preflight(ctx: WriteContext) {
-  ctx.writeCap.check();
+function preflight(ctx: WriteContext, via?: BatchRef) {
+  (via ? ctx.batchCap : ctx.writeCap).check();
+  assertJournalWritable(ctx);
+}
+
+/** Every write is journaled: refuse when today's journal file cannot be opened for appending. */
+export function assertJournalWritable(ctx: WriteContext) {
   const reason = ctx.journal.cannotWrite();
   if (reason)
     throw new ToolError(
@@ -367,12 +399,14 @@ function startWrite(
     backup?: Backup;
     sent?: Json;
     before?: Json;
+    via?: BatchRef;
   },
 ) {
-  ctx.writeCap.take();
+  (draft.via ? ctx.batchCap : ctx.writeCap).take();
   const write = (e: Pick<JournalEntry, "result"> & Partial<JournalEntry>) => {
     const ok = ctx.journal.record({
       tool: currentTool(),
+      ...(draft.via ? { batch: draft.via.batch, op: draft.via.op } : {}),
       action: draft.action,
       type: draft.type,
       ...(draft.id ? { id: draft.id } : {}),
@@ -413,6 +447,39 @@ function startWrite(
   };
 }
 
+/**
+ * The new text of each field that loses sidebar lines (`--Key::Value--`),
+ * computed from the element as it is now. A field given another change too,
+ * or a key not found, refuses the write.
+ */
+function sidebarRemovals(
+  def: TypeDef,
+  template: string | undefined,
+  current: Json,
+  body: Json,
+  removals: Record<string, string[]>,
+  append: Record<string, string> | undefined,
+): Json {
+  const out: Json = {};
+  for (const [field, keys] of Object.entries(removals)) {
+    if (!isTextField(def, template, field))
+      throw new ToolError(
+        `Refused: "${field}" is not a text field of ${template ?? def.name}, so it has no sidebar lines. Nothing was sent.`,
+      );
+    if (field in body || append?.[field] !== undefined)
+      throw new ToolError(
+        `Refused: "${field}" is both changed and given sidebar lines to remove; do one, then the other. Nothing was sent.`,
+      );
+    const r = removeSidebarLines(typeof current[field] === "string" ? current[field] : "", keys);
+    if (r.missing.length)
+      throw new ToolError(
+        `Refused: "${field}" has no sidebar line for ${r.missing.map((k) => `"${k}"`).join(", ")} (a line --Key::Value-- alone on its line). Nothing was sent.`,
+      );
+    out[field] = r.text;
+  }
+  return out;
+}
+
 // ---------- create ----------
 
 export interface CreateInput {
@@ -427,6 +494,8 @@ export interface CreateInput {
   linkFields?: string[];
   /** Text fields: Markdown from the tools, raw BBCode from internal callers. Default "bbcode". */
   text?: Omit<TextOptions, "isRestore">;
+  /** One operation of a confirmed batch. */
+  via?: BatchRef;
 }
 
 export async function createElement(
@@ -504,12 +573,13 @@ export async function createElement(
   };
   if (input.dryRun) return { action: "dry_run", ...base };
 
-  preflight(ctx);
+  preflight(ctx, input.via);
   const write = startWrite(ctx, base.warnings, {
     action: input.noDefaults ? "recreate" : "create",
     type: def.name,
     world: worldId,
     sent: body,
+    via: input.via,
   });
   let created: Json;
   try {
@@ -558,6 +628,14 @@ export interface UpdateInput {
   text?: Omit<TextOptions, "isRestore">;
   /** Extra fields computed from the current element, run after the access check. */
   prepare?: (current: Json) => Json;
+  /** Sidebar lines to remove, by key, per text field (`--Key::Value--`); the rest is kept byte for byte. */
+  removeSidebarLines?: Record<string, string[]>;
+  /** The element as a batch's dry run just read it (no second read). */
+  current?: Json;
+  /** For elements without updateDate: the content a batch's dry run saw (the conflict reference). */
+  baselineContent?: Json;
+  /** One operation of a confirmed batch. */
+  via?: BatchRef;
 }
 
 export async function updateElement(
@@ -568,7 +646,7 @@ export async function updateElement(
   const def = getType(input.type);
   assertWritableType(def, "update");
 
-  const current = await readCurrent(ctx, def, input.id);
+  const current = input.current ?? (await readCurrent(ctx, def, input.id));
   if (!current) throw notFound(def.name, input.id);
   const worldId =
     def.name === "world" ? input.id : await worldOf(ctx, state, def, input.id, current);
@@ -601,6 +679,11 @@ export async function updateElement(
   });
   const body = text.body;
   validated.warnings.push(...text.warnings);
+  if (input.removeSidebarLines)
+    Object.assign(
+      body,
+      sidebarRemovals(def, template, current, body, input.removeSidebarLines, input.text?.append),
+    );
 
   if ("world" in body) {
     const target = refId(body.world);
@@ -621,7 +704,14 @@ export async function updateElement(
   }
   if (Object.keys(body).length === 0) throw new ToolError("Nothing to update: no field to send.");
 
-  checkConflict(state, def.name, input.id, current, input.expectedUpdateDate);
+  checkConflict(
+    state,
+    def.name,
+    input.id,
+    current,
+    input.expectedUpdateDate,
+    input.baselineContent,
+  );
   await checkReferences(ctx, state, def, body, worldId, template, current);
 
   const planned: PlannedCall = { method: "PATCH", route: def.path, query: { id: input.id }, body };
@@ -636,7 +726,7 @@ export async function updateElement(
   if (input.dryRun) return { action: "dry_run", ...base };
 
   // Over the cap, or no journal: refuse before the backup. The count is taken right before sending.
-  preflight(ctx);
+  preflight(ctx, input.via);
   const backup = takeBackup(ctx, def, input.id, worldId, input.reason ?? "update", current);
   const write = startWrite(ctx, base.warnings, {
     action: input.reason === "restore" ? "restore" : "update",
@@ -646,6 +736,7 @@ export async function updateElement(
     backup,
     sent: body,
     before: current,
+    via: input.via,
   });
   try {
     await ctx.client.request<Json>("PATCH", def.path, { id: input.id }, body);
@@ -684,7 +775,19 @@ export async function updateElement(
 export async function deleteElement(
   ctx: WriteContext,
   state: SessionState,
-  input: { type: string; id: string; expectedUpdateDate?: string; dryRun: boolean },
+  input: {
+    type: string;
+    id: string;
+    expectedUpdateDate?: string;
+    dryRun: boolean;
+    /** Asks the user (elicitation) once every check passed; throws a ToolError when they do not approve. */
+    confirm?: (what: {
+      type: string;
+      id: string;
+      title?: string;
+      worldId: string;
+    }) => Promise<void>;
+  },
 ): Promise<WriteOutcome> {
   const def = getType(input.type);
   if (!ctx.enableDelete)
@@ -711,6 +814,16 @@ export async function deleteElement(
   if (input.dryRun) return { action: "dry_run", ...base };
 
   preflight(ctx);
+  if (input.confirm) {
+    await input.confirm({
+      type: def.name,
+      id: input.id,
+      title: typeof current.title === "string" ? current.title : undefined,
+      worldId,
+    });
+    // The user may have taken a while: check the cap and the journal again.
+    preflight(ctx);
+  }
   const backup = takeBackup(ctx, def, input.id, worldId, "delete", current);
   const write = startWrite(ctx, base.warnings, {
     action: "delete",

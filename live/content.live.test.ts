@@ -81,6 +81,9 @@ beforeAll(async () => {
     journalRetentionDays: 1,
     // Live runs are bounded by the harness and some send more than 60 writes; the cap is tested offline.
     maxWritesPerHour: 1000,
+    maxBatchWritesPerHour: 1000,
+    batchMaxOperations: 25,
+    confirmWithUser: "auto",
     indexSecrets: true,
     indexRetentionDays: 1,
     enableDelete: false,

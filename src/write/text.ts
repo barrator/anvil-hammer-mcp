@@ -5,6 +5,7 @@
  */
 import type { Json } from "../api/client.js";
 import {
+  SIDEBAR_LINE,
   bbcodeToMarkdown,
   markdownToBbcode,
   mentionsIn,
@@ -37,6 +38,27 @@ export interface PreparedText {
 }
 
 /** Separator before appended text: a blank line in Markdown terms. */
+/**
+ * Remove the sidebar lines (`--Key::Value--` alone on its line) whose key is
+ * one of `keys`; every other byte of the text is kept. Returns the keys found
+ * nowhere.
+ */
+export function removeSidebarLines(
+  text: string,
+  keys: string[],
+): { text: string; missing: string[] } {
+  const wanted = new Set(keys.map((k) => k.trim()));
+  const found = new Set<string>();
+  const kept = text.split("\n").filter((line) => {
+    if (!SIDEBAR_LINE.test(line)) return true;
+    const key = line.slice(2, line.indexOf("::"));
+    if (!wanted.has(key)) return true;
+    found.add(key);
+    return false;
+  });
+  return { text: kept.join("\n"), missing: [...wanted].filter((k) => !found.has(k)) };
+}
+
 export function appendSeparator(current: string, mode: "paragraph" | "plain"): string {
   // Paragraph fields: the editor's block separator, which a trailing newline already provides.
   if (current === "") return "";
