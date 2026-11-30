@@ -54,6 +54,7 @@ export function dataDirs(config: Config, http: HttpConfig): Record<string, strin
     logs: http.logDir,
     // ID cache and search index (WA_INDEX_DIR).
     index: config.indexDir,
+    exports: config.exportDir,
   };
 }
 

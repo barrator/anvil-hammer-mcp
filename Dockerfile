@@ -12,7 +12,7 @@ COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 # Data folders, created here so that new volumes start with the right owner and mode.
-RUN mkdir -p /out/data/config/oauth /out/data/backups /out/data/index /out/data/logs \
+RUN mkdir -p /out/data/config/oauth /out/data/backups /out/data/index /out/data/logs /out/data/exports \
  && chmod -R 0700 /out/data
 
 # --- Runtime: distroless Node.js, non-root user 65532 ---
@@ -28,7 +28,8 @@ ENV NODE_ENV=production \
     WA_OAUTH_DIR=/data/config/oauth \
     WA_BACKUP_DIR=/data/backups \
     WA_INDEX_DIR=/data/index \
-    WA_LOG_DIR=/data/logs
+    WA_LOG_DIR=/data/logs \
+    WA_EXPORT_DIR=/data/exports
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/nodejs/bin/node", "/app/dist/index.js"]

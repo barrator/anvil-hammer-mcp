@@ -34,6 +34,8 @@ export interface LiveSession {
   backupDir: string;
   /** The server's index folder for this run (discovered-ID cache), temporary. */
   indexDir: string;
+  /** The server's exports folder for this run, temporary. */
+  exportDir: string;
 }
 
 export async function openLiveSession(): Promise<LiveSession> {
@@ -50,6 +52,7 @@ export async function openLiveSession(): Promise<LiveSession> {
   });
   const backupDir = mkdtempSync(join(tmpdir(), "ahm-live-e-"));
   const indexDir = mkdtempSync(join(tmpdir(), "ahm-live-index-"));
+  const exportDir = mkdtempSync(join(tmpdir(), "ahm-live-exports-"));
   const config: Config = {
     secrets,
     access: new AccessPolicy(new Map([[live.testWorldId, "full_edit"]])),
@@ -64,6 +67,8 @@ export async function openLiveSession(): Promise<LiveSession> {
     maxBatchWritesPerHour: 1000,
     batchMaxOperations: 25,
     confirmWithUser: "auto",
+    exportDir,
+    exportRetentionDays: 1,
     indexSecrets: true,
     indexRetentionDays: 1,
     enableDelete: true,
@@ -88,6 +93,7 @@ export async function openLiveSession(): Promise<LiveSession> {
     tag: `${TEST_PREFIX}${new Date().toISOString().replace(/\D/g, "").slice(0, 12)}-`,
     backupDir,
     indexDir,
+    exportDir,
   };
 }
 

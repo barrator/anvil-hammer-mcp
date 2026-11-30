@@ -9,7 +9,12 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - `wa_batch`: up to 25 creates, updates and upserts on one world in one go (`WA_BATCH_MAX_OPERATIONS`). A dry run always comes first and returns a token valid 10 minutes, once, for that exact list; each element is checked again before it is written, backed up and read back; the batch stops at the first refusal unless asked to continue. `upsert_article` updates the one article of the same template with that exact title, or creates it, so a population batch can run twice without duplicates. Batch writes have their own hourly budget (`WA_MAX_BATCH_WRITES_PER_HOUR`, 300); the 60 single writes per hour are unchanged.
 - Confirmation by the user: when the MCP client supports elicitation, a batch and each delete are approved by the user first, from a summary; anything but a yes writes nothing (`WA_CONFIRM_WITH_USER=auto|off`). Without elicitation, a batch relies on its token, which the assistant obtains itself: it guards against mistakes, it is not an approval.
 - `remove_sidebar_lines` on updates: remove `--Key::Value--` lines by key without rewriting the rest of the text.
+- `wa_export`: a complete copy of a world in a local folder (`WA_EXPORT_DIR`): one JSON file per element with its original text, secrets included, and a manifest. About 40 elements per call, resumable; only counts, the folder and its size are returned. Kept 30 days (`WA_EXPORT_RETENTION_DAYS`).
 - Model articles: `wa_create_article` with `model_id` (alone or in a batch) copies a model page's template, category, subscriber groups, type, tags and icon, and text fields listed in `copy_text`; the content comes from the request, the model is only read, the dry run shows what is copied.
+
+### Upgrade note
+
+- Hosted mode: create `data/exports` before updating (`sudo mkdir -p data/exports && sudo chown 65532:65532 data/exports && sudo chmod 700 data/exports`), and take the new volume from `deploy/docker-compose.yml`.
 
 ## [1.1.0] - 2026-11-29
 

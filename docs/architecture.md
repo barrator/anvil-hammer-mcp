@@ -61,6 +61,7 @@ Prefix `wa_`. World IDs are always checked against the access configuration befo
 | `wa_upsert_secret` | Create or update a secret, attached to an article, optionally restricted to subscriber groups. |
 | `wa_upsert_timeline_event` | Create or update a dated history event in a timeline, linked to articles. |
 | `wa_restore` | Restore an element from one of its backups; lists available backups when none is given. |
+| `wa_export` | A complete copy of a world to a local folder (one JSON file per element and a manifest), bounded per call and resumable; only counts, path and size are returned. (1.2) |
 | `wa_batch` | Several creates, updates and upserts on one world: a dry run first, then the run with the dry run's token, and the user's approval when the client supports elicitation. Own hourly budget. (1.2) |
 
 ### Tool groups
@@ -153,6 +154,7 @@ A weekly GitHub Actions job downloads the official spec, compares it with the re
 | `config` | Access levels, settings | Low |
 | `backups` | Element copies before modification | **High**: full world content, may include real people's names |
 | `index` | Search index (secrets' text included unless `WA_INDEX_SECRETS=false`), discovered-ID cache | **High** |
+| `exports` | World exports (`wa_export`), secrets included | **High**: full world content |
 | `logs` | Technical log, change journal | **High**: the journal keeps short values (titles, names) in clear |
 
 Sensitive volumes: permissions limited to the container user, configurable retention, encrypted off-host backup recommended, and a README note to include them in any privacy impact assessment (e.g. Québec's Law 25).

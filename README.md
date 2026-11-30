@@ -117,6 +117,7 @@ The assistant gets these tools. It picks them itself; you just ask in plain lang
 | `wa_upsert_secret`         | Create or update a secret, attached to an article, optionally restricted to subscriber groups.                               |
 | `wa_upsert_timeline_event` | Create or update a dated timeline event, linked to articles, with its column on parallel timelines.                          |
 | `wa_batch`                 | Several creates and updates on one world at once, after a dry run (see below).                                               |
+| `wa_export`                | Write a complete copy of a world to a local folder (nothing of its content is returned to the assistant).                    |
 | `wa_restore`               | List an element's backups, or put it back as it was.                                                                         |
 | `wa_delete`                | Delete an element. Not offered at all unless `WA_ENABLE_DELETE=true`.                                                        |
 
@@ -126,7 +127,7 @@ Some values in World Anvil are internal IDs that no route lists, such as the typ
 
 Search works from a local index, one file per world, so that a question does not cost hundreds of calls to World Anvil. The assistant builds it on request (`refresh: true`), about 40 elements per call, and refreshes it the same way: only new or changed elements are read again. The server's own writes update it at once; changes made on the site appear after the next refresh, and every result says how old the index is. A world the server may not read is never indexed or searched.
 
-By default the assistant sees fourteen tools, fifteen when delete is enabled. If that is too many for your client, `WA_TOOLS=essential` keeps nine: `wa_describe`, `wa_get`, `wa_list`, `wa_list_worlds`, `wa_list_articles`, `wa_search`, `wa_create_article`, `wa_update_article` and `wa_restore`. You can also give a comma-separated list of tool names.
+By default the assistant sees fifteen tools, sixteen when delete is enabled. If that is too many for your client, `WA_TOOLS=essential` keeps nine: `wa_describe`, `wa_get`, `wa_list`, `wa_list_worlds`, `wa_list_articles`, `wa_search`, `wa_create_article`, `wa_update_article` and `wa_restore`. You can also give a comma-separated list of tool names.
 
 ## What it does not do
 
@@ -191,6 +192,8 @@ On your computer, the server is configured with these environment variables. The
 | `WA_INDEX_DIR`                 | Index folder (learned type IDs, search index). Default `$XDG_DATA_HOME/anvil-hammer-mcp/index`, or `~/.local/share/anvil-hammer-mcp/index`. |
 | `WA_INDEX_SECRETS`             | `false` keeps secrets out of the search index. Default `true`: their text is stored in clear in the index folder.                           |
 | `WA_INDEX_RETENTION_DAYS`      | A world's search index not refreshed for this long is deleted. Default 90 days.                                                             |
+| `WA_EXPORT_DIR`                | Exports folder (`wa_export`). Default `$XDG_DATA_HOME/anvil-hammer-mcp/exports`, or `~/.local/share/anvil-hammer-mcp/exports`.              |
+| `WA_EXPORT_RETENTION_DAYS`     | How long exports are kept. Default 30 days.                                                                                                 |
 | `WA_LOG_DIR`                   | Folder of the change journal. Default `$XDG_DATA_HOME/anvil-hammer-mcp/logs`, or `~/.local/share/anvil-hammer-mcp/logs`.                    |
 | `WA_JOURNAL_RETENTION_DAYS`    | How long the change journal is kept. Default 180 days.                                                                                      |
 | `WA_MAX_WRITES_PER_HOUR`       | Writes sent to World Anvil in any hour, at most. Default 60.                                                                                |
@@ -206,6 +209,8 @@ The hosted mode reads its keys from files only and has its own settings (public 
 The backups are the most sensitive part: they are full copies of your elements, so they hold your world's content, which may name real people. Each backup is a file readable only by you, deleted after 90 days by default. Keep that folder private, and include it in any privacy assessment you have to make.
 
 The change journal is just as sensitive: it records every write, with short values (titles, names, short fields) in clear, and long texts only as a length and a fingerprint. It is kept 180 days by default, in files readable only by you.
+
+The exports folder is as sensitive as the backups. `wa_export` writes a complete copy of a world there: one JSON file per element, with its original text, **secrets included, in clear**. It is never sent to the assistant, which only gets counts, the folder and its size. A blocked world is never exported. Exports are deleted after 30 days by default (`WA_EXPORT_RETENTION_DAYS`); copy the ones you keep elsewhere, encrypted. Notebooks cannot be exported (World Anvil lists them nowhere), and image files are not downloaded, only their metadata.
 
 The index folder is just as sensitive once you use search. The search index holds the titles, tags and text of the articles, secrets and timeline events of each world you searched, **including the text of your secrets, in clear on disk, unless you set `WA_INDEX_SECRETS=false`**. With that setting, secrets are never indexed, and those already in the index are removed at the next start. A world's index is deleted when the world becomes blocked (at the next start) or after 90 days without a refresh (`WA_INDEX_RETENTION_DAYS`). The same folder holds the learned type IDs: their names, their IDs, and which articles were read to learn them, with their last modification date. Deleting the folder, or one world's file in `search/`, is harmless: the server rebuilds the index on request and learns the types again as it reads.
 

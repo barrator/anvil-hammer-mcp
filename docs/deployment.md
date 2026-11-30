@@ -75,7 +75,7 @@ sudo chmod 400 secrets/*
 ## 5. Data folders and access levels
 
 ```bash
-sudo mkdir -p data/config data/backups data/index data/logs
+sudo mkdir -p data/config data/backups data/index data/logs data/exports
 sudo sh -c 'echo "{}" > data/config/access.json'
 sudo chown -R 65532:65532 data
 sudo chmod 700 data/*
@@ -177,6 +177,12 @@ sudo docker compose ps
 
 To roll back, set the previous version again and run the same commands. Data folders are kept across versions. Compare the new release's `deploy/` folder with yours when it changes.
 
+**From 1.1 to 1.2:** version 1.2 adds the `data/exports` folder (its volume is in the new `docker-compose.yml`). Create it before the update, or the server's health check fails on a folder it cannot write:
+
+```bash
+sudo mkdir -p data/exports && sudo chown 65532:65532 data/exports && sudo chmod 700 data/exports
+```
+
 If the image cannot be pulled (`denied`), the package may not be public yet: make it public in the repository's package settings on GitHub, or build it yourself from a clone: `docker build -t ghcr.io/barrator/anvil-hammer-mcp:1.1.0 .`
 
 ## 11. Back up the data, encrypted and off the host
@@ -198,8 +204,9 @@ Several folders hold personal or sensitive information. Limit access to the VPS,
 |---|---|---|
 | `data/backups` | A full copy of every element before it was modified (90 days by default) | **High**: world content, may include real people's names |
 | `data/index` | Search index (`search/<world>.json`): titles, tags and text of the articles, secrets and timeline events of the worlds searched, **including the text of secrets, in clear, unless `WA_INDEX_SECRETS=false`**. Deleted for a world that becomes blocked (at startup) or after 90 days without a refresh (`WA_INDEX_RETENTION_DAYS`). Also the discovered-ID cache (`ids.json`): type names and IDs, which articles were read to learn them, no content | **High**: world content, secrets included by default |
+| `data/exports` | Complete copies of worlds made with `wa_export`: one JSON file per element with its original text, **secrets included, in clear**, and a manifest. Never sent to the assistant. Deleted after 30 days by default (`WA_EXPORT_RETENTION_DAYS`) | **High**: full world content, may include real people's names |
 | `data/logs` | Technical log: tool, world ID, element ID, duration, result; authentication events **with the client IP address** (180 days by default, `WA_LOG_RETENTION_DAYS`). Change journal: every write sent, with each field before and after; values of 200 characters or less **in clear**, longer texts as a length and a short hash only ([format](journal.md); 180 days by default, `WA_JOURNAL_RETENTION_DAYS`). Never keys | **High**: the journal holds titles, names and short fields of your worlds; IP addresses are personal information |
 | `data/config` | Access levels, pre-registered clients, hashes of refresh tokens | Low to medium |
 | `secrets/` | World Anvil keys and the passphrase hash | **High** |
 
-Retention runs inside the server: technical log files older than their retention period are deleted daily, change journal files and search indexes at startup and when the day changes, and old backups each time a new backup is written.
+Retention runs inside the server: technical log files older than their retention period are deleted daily, change journal files, search indexes and exports at startup and when the day changes, and old backups each time a new backup is written.

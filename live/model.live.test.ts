@@ -25,6 +25,8 @@ import { type LiveSession, checkPrivateDraft, createdId, openLiveSession } from 
 
 const REPORT_FILE = process.env.WA_LIVE_MODEL_REPORT ?? "live-model-report.json";
 const SIDEBAR = "--Founded::--\n--Motto::--";
+/** An icon on the model: observed, not required (no live write has confirmed icon yet). */
+const ICON = "ra ra-castle";
 const report = new LiveReport();
 let s: LiveSession;
 const created: { type: string; id: string }[] = [];
@@ -61,6 +63,10 @@ async function checkCopied(label: string, id: string) {
   report.check(`${label}: type copied`, Boolean(t && t.title === typeName));
   report.check(`${label}: tags copied`, el.tags === "mcp-test-model");
   report.check(`${label}: sidebar skeleton copied`, el.sidebarcontent === SIDEBAR);
+  // icon: World Anvil's storing it is observed (quirks), and a copy is checked only if the model kept it.
+  report.quirks[`${label}: icon copied`] = el.icon === ICON;
+  if (report.quirks.iconStoredOnModel === true)
+    report.check(`${label}: icon copied (the model kept it)`, el.icon === ICON);
   await checkPrivateDraft(report, s.raw, "article", id);
 }
 
@@ -119,7 +125,7 @@ describe("live model articles", () => {
       template: "organization",
       category_id: category,
       links: { type: typeName, subscribergroups: [group] },
-      fields: { tags: "mcp-test-model", sidebarcontent: SIDEBAR },
+      fields: { tags: "mcp-test-model", icon: ICON, sidebarcontent: SIDEBAR },
       raw_bbcode: true,
     });
     model = r.isError ? undefined : createdId(r.text);
@@ -127,6 +133,9 @@ describe("live model articles", () => {
     if (model) {
       report.hide(model);
       created.push({ type: "article", id: model });
+      // Does World Anvil keep an icon written through the API? Observed, for the registry.
+      const el = await s.raw.request<Json>("GET", "article", { id: model, granularity: "2" });
+      report.quirks.iconStoredOnModel = el.icon === ICON;
     }
   });
 
@@ -143,7 +152,7 @@ describe("live model articles", () => {
     const dry = await s.call("wa_create_article", { ...args, dry_run: true });
     report.check(
       "dry run: lists the copied fields",
-      /Copied from the model article [^:]+: templateType, category, subscribergroups, tags, type, sidebarcontent/.test(
+      /Copied from the model article [^:]+: templateType, category, subscribergroups, tags, (icon, )?type, sidebarcontent/.test(
         dry.text,
       ),
       dry.isError ? dry.text : undefined,
