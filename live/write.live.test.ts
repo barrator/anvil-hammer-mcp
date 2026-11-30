@@ -8,21 +8,19 @@
  * If it stops halfway: npm run test:live:cleanup deletes everything in the ledger.
  * Writes live-write-report.json (gitignored) and prints a summary with no real data.
  */
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readdirSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Json, WorldAnvilClient } from "../src/api/client.js";
 import { AccessPolicy } from "../src/config/access.js";
-import type { Config } from "../src/config/index.js";
 import { loadSecrets, type Secrets } from "../src/config/secrets.js";
-import { DEFAULT_MAX_RESPONSE_CHARS } from "../src/constants.js";
 import { REGISTRY } from "../src/registry/index.js";
 import { createServer } from "../src/server.js";
 import { Ledger, TEST_PREFIX, createGuardedFetch, loadLiveConfig } from "./harness.js";
 import { LiveReport } from "./report.js";
+import { liveConfig } from "./session.js";
+import { LiveTemp } from "./temp.js";
 
 const REPORT_FILE = process.env.WA_LIVE_WRITE_REPORT ?? "live-write-report.json";
 const report = new LiveReport();
@@ -33,6 +31,7 @@ let ledger: Ledger;
 let guard: ReturnType<typeof createGuardedFetch>;
 let raw: WorldAnvilClient;
 let backupDir: string;
+let temp: LiveTemp;
 type Call = (
   name: string,
   args?: Record<string, unknown>,
@@ -46,28 +45,13 @@ const tag = `${TEST_PREFIX}${new Date().toISOString().replace(/\D/g, "").slice(0
 async function server(
   enableDelete: boolean,
 ): Promise<{ call: Call; tools: () => Promise<string[]> }> {
-  const config: Config = {
+  // Alice and Bob share the backups folder; each has its own index and journal.
+  const config = liveConfig(
     secrets,
-    access: new AccessPolicy(new Map([[testWorldId, "full_edit"]])),
-    maxResponseChars: DEFAULT_MAX_RESPONSE_CHARS,
-    backupDir,
-    indexDir: mkdtempSync(join(tmpdir(), "ahm-live-index-")),
-    backupRetentionDays: 1,
-    logDir: mkdtempSync(join(tmpdir(), "ahm-live-logs-")),
-    journalRetentionDays: 1,
-    // Live runs are bounded by the harness and some send more than 60 writes; the cap is tested offline.
-    maxWritesPerHour: 1000,
-    maxBatchWritesPerHour: 1000,
-    batchMaxOperations: 25,
-    confirmWithUser: "auto",
-    confirmTimeoutSeconds: 120,
-    exportDir: mkdtempSync(join(tmpdir(), "ahm-live-exports-")),
-    exportRetentionDays: 1,
-    modelPrefix: "_template_",
-    indexSecrets: true,
-    indexRetentionDays: 1,
-    enableDelete,
-  };
+    new AccessPolicy(new Map([[testWorldId, "full_edit"]])),
+    temp.unique("server"),
+    { backupDir, enableDelete },
+  );
   const s = createServer(config, { clientOptions: { fetch: guard.fetch } });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const c = new Client({ name: "live-write", version: "0" });
@@ -178,12 +162,13 @@ beforeAll(async () => {
   ledger = new Ledger(live.ledgerFile);
   guard = createGuardedFetch(fetch, { testWorldId, ledger, readOnly: false });
   raw = new WorldAnvilClient(secrets, { fetch: guard.fetch });
-  backupDir = mkdtempSync(join(tmpdir(), "ahm-live-write-"));
+  temp = new LiveTemp("write");
+  backupDir = temp.dir("backups");
   alice = (await server(true)).call;
   bob = (await server(true)).call;
 });
 
-afterAll(async () => {
+afterAll(async ({}, file) => {
   if (!guard) return; // setup failed: the error above says why
   // Delete everything this run created, children first, through the server (backup first).
   report.hide(testWorldId, ...created.map((c) => c.id));
@@ -216,7 +201,7 @@ afterAll(async () => {
     f.endsWith(".json"),
   ).length;
   report.quirks.backupsTakenDuringRun = backups;
-  rmSync(backupDir, { recursive: true, force: true });
+  temp.finish(report, file);
   report.write(REPORT_FILE);
   console.log(`\n${report.summary()}\n\nFull report: ${REPORT_FILE}`);
   report.assertAllPassed();

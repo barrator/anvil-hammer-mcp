@@ -1,8 +1,10 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { HarnessError, Ledger, createGuardedFetch, loadLiveConfig } from "../live/harness.js";
+import { LiveReport } from "../live/report.js";
+import { LiveTemp, anyFailed } from "../live/temp.js";
 import { WORLD_ANVIL_BASE_URL } from "../src/constants.js";
 
 const TEST_WORLD = "world-test-fake-0001";
@@ -326,5 +328,55 @@ describe("ledger forget", () => {
     const again = new Ledger(file);
     expect(again.has("vc-1")).toBe(false);
     expect(again.has("nb-1")).toBe(true);
+  });
+});
+
+describe("live temporary folders", () => {
+  /** A run's folder holding what a live session writes: a backup and a journal line. */
+  function run() {
+    const temp = new LiveTemp("unit");
+    writeFileSync(join(temp.dir("backups"), "mcp-test-backup.json"), "{}");
+    writeFileSync(join(temp.dir("logs"), "journal-2026-11-30.jsonl"), "{}\n");
+    return temp;
+  }
+
+  it("are deleted at the end when every check and every test passed", () => {
+    const temp = run();
+    const report = new LiveReport();
+    report.check("a passing check", true);
+    const file = { result: { state: "pass" }, tasks: [{ result: { state: "pass" } }] };
+    expect(temp.finish(report, file)).toBe(false);
+    expect(existsSync(temp.root)).toBe(false);
+    expect(report.summary()).not.toContain("kept for diagnosis");
+    expect(report.toJSON()).not.toHaveProperty("keptFolders");
+  });
+
+  it("are kept, with their path in the summary, when a check or a test failed", () => {
+    const failedCheck = run();
+    const report = new LiveReport();
+    report.check("a failing check", false);
+    expect(failedCheck.finish(report)).toBe(true);
+    expect(existsSync(join(failedCheck.root, "backups", "mcp-test-backup.json"))).toBe(true);
+    expect(report.summary()).toContain(
+      `Temporary folders kept for diagnosis (a check or a test failed): ${failedCheck.root}`,
+    );
+    expect(report.toJSON()).toMatchObject({ keptFolders: [failedCheck.root] });
+
+    // Every check passed, but a test threw (or a hook failed): kept too.
+    const failedTest = run();
+    const clean = new LiveReport();
+    clean.check("a passing check", true);
+    const file = {
+      result: { state: "run" },
+      tasks: [{ result: { state: "pass" } }, { tasks: [{ result: { state: "fail" } }] }],
+    };
+    expect(failedTest.finish(clean, file)).toBe(true);
+    expect(existsSync(failedTest.root)).toBe(true);
+    expect(clean.summary()).toContain(failedTest.root);
+    const hook = run();
+    expect(hook.finish(new LiveReport(), { result: { errors: [new Error("beforeAll")] } })).toBe(
+      true,
+    );
+    expect(anyFailed(undefined)).toBe(false);
   });
 });

@@ -9,20 +9,17 @@
  *
  *   WA_APP_KEY_FILE=/path/app-key WA_AUTH_TOKEN_FILE=/path/auth-token npm run test:live:content
  */
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { type Json, WorldAnvilClient } from "../src/api/client.js";
 import { AccessPolicy } from "../src/config/access.js";
-import type { Config } from "../src/config/index.js";
 import { loadSecrets } from "../src/config/secrets.js";
-import { DEFAULT_MAX_RESPONSE_CHARS } from "../src/constants.js";
 import { createServer } from "../src/server.js";
 import { Ledger, TEST_PREFIX, createGuardedFetch, loadLiveConfig } from "./harness.js";
 import { LiveReport } from "./report.js";
+import { liveConfig } from "./session.js";
+import { LiveTemp } from "./temp.js";
 
 const REPORT_FILE = process.env.WA_LIVE_CONTENT_REPORT ?? "live-content-report.json";
 const report = new LiveReport();
@@ -32,7 +29,7 @@ const NNBSP = " ";
 
 let guard: ReturnType<typeof createGuardedFetch>;
 let raw: WorldAnvilClient;
-let backupDir: string;
+let temp: LiveTemp;
 let testWorldId: string;
 type Call = (
   name: string,
@@ -69,29 +66,12 @@ beforeAll(async () => {
     readOnly: false,
   });
   raw = new WorldAnvilClient(secrets, { fetch: guard.fetch });
-  backupDir = mkdtempSync(join(tmpdir(), "ahm-live-content-"));
-  const config: Config = {
+  temp = new LiveTemp("content");
+  const config = liveConfig(
     secrets,
-    access: new AccessPolicy(new Map([[testWorldId, "edit_only"]])),
-    maxResponseChars: DEFAULT_MAX_RESPONSE_CHARS,
-    backupDir,
-    indexDir: mkdtempSync(join(tmpdir(), "ahm-live-index-")),
-    backupRetentionDays: 1,
-    logDir: mkdtempSync(join(tmpdir(), "ahm-live-logs-")),
-    journalRetentionDays: 1,
-    // Live runs are bounded by the harness and some send more than 60 writes; the cap is tested offline.
-    maxWritesPerHour: 1000,
-    maxBatchWritesPerHour: 1000,
-    batchMaxOperations: 25,
-    confirmWithUser: "auto",
-    confirmTimeoutSeconds: 120,
-    exportDir: mkdtempSync(join(tmpdir(), "ahm-live-exports-")),
-    exportRetentionDays: 1,
-    modelPrefix: "_template_",
-    indexSecrets: true,
-    indexRetentionDays: 1,
-    enableDelete: false,
-  };
+    new AccessPolicy(new Map([[testWorldId, "edit_only"]])),
+    temp.root,
+  );
   const server = createServer(config, { clientOptions: { fetch: guard.fetch } });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "live-content", version: "0" });
@@ -105,14 +85,14 @@ beforeAll(async () => {
   };
 });
 
-afterAll(() => {
+afterAll(({}, file) => {
   if (!guard) return;
   report.check(
     "harness refused no call",
     guard.refused.length === 0,
     guard.refused.join("; ") || undefined,
   );
-  rmSync(backupDir, { recursive: true, force: true });
+  temp.finish(report, file);
   report.write(REPORT_FILE);
   console.log(
     `\n${report.summary()}\n\nKept for you to check on World Anvil (then run npm run test:live:cleanup):\n` +

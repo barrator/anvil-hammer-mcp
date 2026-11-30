@@ -38,7 +38,7 @@ beforeAll(async () => {
   report.hide(s.testWorldId);
 });
 
-afterAll(() => {
+afterAll(({}, file) => {
   if (!s) return;
   report.hide(...created.map((c) => c.id));
   report.check(
@@ -51,6 +51,8 @@ afterAll(() => {
     s.guard.refused.join("; ") || undefined,
   );
   report.quirks.keptForVisualCheck = created.map((c) => `${c.type}: ${c.what}`);
+  // Temporary folders: deleted when everything passed, kept (path in the summary) otherwise.
+  s.temp.finish(report, file);
   report.write(REPORT_FILE);
   console.log(
     `\n${report.summary()}\n\nKept in the test world for your visual check (titles start with ${s.tag}):\n` +

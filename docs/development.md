@@ -53,6 +53,8 @@ In write runs the harness only lets a create through when it names the test worl
 
 The run prints a summary and writes a report holding only structure (field names, counts, pass/fail), never titles, content or IDs, so it can be pasted into a pull request.
 
+Each run keeps its server folders (backups of `MCP-TEST-` elements, index, journal, exports) in one temporary folder, `ahm-live-<name>-…`. It is deleted at the end when every check and every test passed. When something failed, it is kept for diagnosis and its path is printed at the end of the summary: delete it once read. Exports and search indexes, which hold the test world's content, are deleted in any case.
+
 ## Privacy scan
 
 The repository is public: no key, real world name or ID, real article content or real person's name may ever be in it, including its history. Two guards:
