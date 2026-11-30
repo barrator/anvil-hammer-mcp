@@ -88,11 +88,13 @@ export function registerBatchTool(server: McpServer, ctx: WriteContext) {
                 `The token is valid once, in this session, until ${new Date(r.expires).toISOString().slice(0, 16)}Z.`,
             ),
             serverLine(
-              userConfirmation(server, ctx)
+              userConfirmation(server, ctx, "batch")
                 ? "The user will then be asked to approve the batch; nothing is written if they decline."
-                : "This client cannot ask the user to approve it, so the token is the only confirmation: it guards " +
-                    "against careless mistakes, but it is not an approval by a person. Tell the user what the batch " +
-                    "will do before running it.",
+                : (ctx.confirmWithUser === "off"
+                    ? "Confirmation by the user is turned off on this server (WA_CONFIRM_WITH_USER=off), "
+                    : "This client cannot ask the user to approve it, ") +
+                    "so the token is the only confirmation: it guards against careless mistakes, but it is not an " +
+                    "approval by a person. Tell the user what the batch will do before running it.",
             ),
           );
         } else if (refused) {
@@ -122,7 +124,7 @@ export function registerBatchTool(server: McpServer, ctx: WriteContext) {
         return textResult(ctx, lines.join("\n"));
       }
 
-      const confirm = userConfirmation(server, ctx, extra.requestId);
+      const confirm = userConfirmation(server, ctx, "batch", extra.requestId);
       const r = await runBatch(
         ctx,
         state,

@@ -42,7 +42,7 @@ sudo nano .env
 - `WA_PUBLIC_URL`: the public https address, origin only, for example `https://wa.203-0-113-7.sslip.io`. The MCP URL for Claude is this address followed by `/mcp`.
 - `ANVIL_HAMMER_VERSION`: the image version to run, a release tag without the `v` (for example `1.1.0`).
 - `WA_HTTP_PORT`: the port on `127.0.0.1` where the reverse proxy reaches the gateway (default 8080). Pick a free one if 8080 is taken.
-- Memory and CPU limits (defaults: 256 MB and 1 CPU for the server, 64 MB and half a CPU for the gateway), retention periods, `WA_MAX_WRITES_PER_HOUR` (writes sent to World Anvil in any hour, all sessions together; default 60), `WA_MAX_BATCH_WRITES_PER_HOUR` (writes of confirmed batches, counted apart; default 300), `WA_BATCH_MAX_OPERATIONS` (default 25), `WA_CONFIRM_WITH_USER` (`auto`: ask before a batch or a delete when the client supports it; Claude on claude.ai does not today), `WA_INDEX_SECRETS` (`false` keeps secrets out of the search index, and their text out of `wa_check`; by default their text is stored in clear in `data/index`), `WA_MODEL_PREFIX` (title prefix of model pages for `wa_check`; default `_template_`), and `WA_ENABLE_DELETE` (keep `false` unless you need deletion).
+- Memory and CPU limits (defaults: 256 MB and 1 CPU for the server, 64 MB and half a CPU for the gateway), retention periods, `WA_MAX_WRITES_PER_HOUR` (writes sent to World Anvil in any hour, all sessions together; default 60), `WA_MAX_BATCH_WRITES_PER_HOUR` (writes of confirmed batches, counted apart; default 300), `WA_BATCH_MAX_OPERATIONS` (default 25), `WA_CONFIRM_WITH_USER` (`auto`: ask before a batch or a delete when the client supports it; see [Known issues](#13-known-issues) if a question does not appear), `WA_CONFIRM_TIMEOUT_SECONDS` (how long to wait for the answer, 10 to 600; default 120), `WA_INDEX_SECRETS` (`false` keeps secrets out of the search index, and their text out of `wa_check`; by default their text is stored in clear in `data/index`), `WA_MODEL_PREFIX` (title prefix of model pages for `wa_check`; default `_template_`), and `WA_ENABLE_DELETE` (keep `false` unless you need deletion).
 
 `.env` holds no secret. The two internal networks use `10.213.70.0/29` and `10.213.71.0/29`. If they collide with networks on your host, change them in `docker-compose.yml` **and** the matching addresses in `gateway/nginx.conf`.
 
@@ -210,3 +210,16 @@ Several folders hold personal or sensitive information. Limit access to the VPS,
 | `secrets/` | World Anvil keys and the passphrase hash | **High** |
 
 Retention runs inside the server: technical log files older than their retention period are deleted daily, change journal files, search indexes and exports at startup and when the day changes, and old backups each time a new backup is written.
+
+## 13. Known issues
+
+### A confirmation question does not appear
+
+Seen with the Claude app on a phone (1.2.0). The app declares that it can ask the user (MCP elicitation, form mode), but one question was not shown. The server waited `WA_CONFIRM_TIMEOUT_SECONDS` (120 by default), then refused, and nothing was written. A later question was shown and answered normally. The refusal says so: "The client said it can ask the user, but no answer came. If no question appeared, the client may not show it; …".
+
+What to do:
+
+- Ask again. A batch needs a new dry run, since its token was spent; a delete can simply be asked again.
+- When the question appears, **check the box** ("Yes, write these changes") before you validate. Validating without checking it counts as a no: nothing is written.
+- If you need more time to answer, raise `WA_CONFIRM_TIMEOUT_SECONDS` (10 to 600).
+- If questions never appear with your client, set `WA_CONFIRM_WITH_USER=off`. A batch then relies on its dry-run token alone: the assistant obtains and uses it itself, so it prevents careless mistakes but is not your approval. A delete is no longer asked about; its backup is still saved first.

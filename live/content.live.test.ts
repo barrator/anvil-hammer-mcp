@@ -84,6 +84,7 @@ beforeAll(async () => {
     maxBatchWritesPerHour: 1000,
     batchMaxOperations: 25,
     confirmWithUser: "auto",
+    confirmTimeoutSeconds: 120,
     exportDir: mkdtempSync(join(tmpdir(), "ahm-live-exports-")),
     exportRetentionDays: 1,
     modelPrefix: "_template_",

@@ -4,10 +4,11 @@ import { join } from "node:path";
 import { SUPPORTED_PROTOCOL_VERSIONS } from "@modelcontextprotocol/sdk/types.js";
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config/index.js";
+import { createToolContext } from "../src/server.js";
 import { FIRST_MRTR_PROTOCOL } from "../src/tools/confirm.js";
 import { canonical } from "../src/write/batch.js";
 import { type RecordedCall, seedData } from "./helpers/fake-wa.js";
-import { connect, untrustedJson } from "./helpers/setup.js";
+import { connect, testConfig, untrustedJson } from "./helpers/setup.js";
 
 const EDIT = "world-edit-0003"; // edit_only
 const FULL = "world-full-0004"; // full_edit
@@ -427,17 +428,48 @@ describe("confirmation by the user (elicitation)", () => {
     });
   }
 
-  it("treats no answer in time as a refusal", async () => {
+  it("treats no answer in time as a refusal, and says what to do if no question appeared", async () => {
     const { call, fake } = await setup({
       elicit: () => new Promise(() => undefined),
       confirmTimeoutMs: 50,
     });
     const token = tokenOf((await call("wa_batch", { world_id: EDIT, operations: two })).text)!;
     const run = await call("wa_batch", { world_id: EDIT, operations: two, confirm: token });
-    expect(run.text).toMatch(
-      /the user's confirmation could not be obtained \(no answer in time\)\. Nothing was written\./,
+    expect(run.text).toContain(
+      "The client said it can ask the user, but no answer came. If no question appeared, the client may not " +
+        "show it; WA_CONFIRM_WITH_USER=off falls back to the token. Nothing was written.",
     );
     expect(writes(fake.calls)).toHaveLength(0);
+
+    const del = await setup({
+      config: { enableDelete: true },
+      elicit: () => new Promise(() => undefined),
+      confirmTimeoutMs: 50,
+    });
+    await del.call("wa_get", { type: "article", id: "article-full-0001" });
+    const d = await del.call("wa_delete", { type: "article", id: "article-full-0001" });
+    expect(d.text).toContain(
+      "The client said it can ask the user, but no answer came. If no question appeared, the client may not " +
+        "show it; WA_CONFIRM_WITH_USER=off deletes without asking (the backup is still saved first). " +
+        "Nothing was written.",
+    );
+    expect(writes(del.fake.calls)).toHaveLength(0);
+    expect(readdirSync(del.config.backupDir)).toHaveLength(0);
+  });
+
+  it("reads WA_CONFIRM_TIMEOUT_SECONDS", () => {
+    const env = { WA_APP_KEY: "fake-app-key-1234", WA_AUTH_TOKEN: "fake-token-5678" };
+    expect(loadConfig(env).confirmTimeoutSeconds).toBe(120);
+    expect(loadConfig({ ...env, WA_CONFIRM_TIMEOUT_SECONDS: "300" }).confirmTimeoutSeconds).toBe(
+      300,
+    );
+    for (const bad of ["5", "601", "1.5"])
+      expect(() => loadConfig({ ...env, WA_CONFIRM_TIMEOUT_SECONDS: bad })).toThrow(
+        /WA_CONFIRM_TIMEOUT_SECONDS must be an integer between 10 and 600/,
+      );
+    expect(createToolContext(testConfig({ confirmTimeoutSeconds: 45 })).confirmTimeoutMs).toBe(
+      45_000,
+    );
   });
 
   it("does not ask with WA_CONFIRM_WITH_USER=off, nor for single writes", async () => {
@@ -446,7 +478,10 @@ describe("confirmation by the user (elicitation)", () => {
       elicit: () => ({ action: "decline" }),
     });
     const dry = await call("wa_batch", { world_id: EDIT, operations: two });
-    expect(dry.text).toMatch(/the token is the only confirmation/);
+    expect(dry.text).toMatch(
+      /Confirmation by the user is turned off on this server \(WA_CONFIRM_WITH_USER=off\), so the token is the only confirmation/,
+    );
+    expect(dry.text).not.toMatch(/This client cannot ask the user/);
     expect(
       (await call("wa_batch", { world_id: EDIT, operations: two, confirm: tokenOf(dry.text)! }))
         .text,

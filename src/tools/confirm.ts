@@ -27,7 +27,8 @@ import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import type { WriteContext } from "../write/service.js";
 import { ToolError } from "./context.js";
 
-export const CONFIRM_TIMEOUT_MS = 120_000;
+/** How long the user has to answer (WA_CONFIRM_TIMEOUT_SECONDS). */
+export const DEFAULT_CONFIRM_TIMEOUT_SECONDS = 120;
 /** First protocol version without server-initiated requests (MRTR instead). */
 export const FIRST_MRTR_PROTOCOL = "2026-07-28";
 
@@ -47,6 +48,12 @@ const SCHEMA = {
   required: ["confirm"],
 };
 
+/** What off would do instead of asking, for the refusal after no answer. */
+const WITHOUT_ASKING = {
+  batch: "WA_CONFIRM_WITH_USER=off falls back to the token",
+  delete: "WA_CONFIRM_WITH_USER=off deletes without asking (the backup is still saved first)",
+} as const;
+
 /**
  * The confirmation step for one tool call, or undefined when the user cannot
  * be asked (setting off, or a client without form elicitation).
@@ -54,6 +61,7 @@ const SCHEMA = {
 export function userConfirmation(
   server: McpServer,
   ctx: WriteContext,
+  kind: keyof typeof WITHOUT_ASKING,
   requestId?: string | number,
 ): Confirm | undefined {
   if (ctx.confirmWithUser === "off") return undefined;
@@ -69,9 +77,14 @@ export function userConfirmation(
         },
       );
     } catch (err) {
-      const late = err instanceof McpError && err.code === Number(ErrorCode.RequestTimeout);
+      // Seen with a client that declares elicitation but does not always show the question.
+      if (err instanceof McpError && err.code === Number(ErrorCode.RequestTimeout))
+        throw new ToolError(
+          "The client said it can ask the user, but no answer came. If no question appeared, the client may not " +
+            `show it; ${WITHOUT_ASKING[kind]}. Nothing was written.`,
+        );
       throw new ToolError(
-        `Refused: the user's confirmation could not be obtained (${late ? "no answer in time" : "the request to the client failed"}). Nothing was written.`,
+        "Refused: the user's confirmation could not be obtained (the request to the client failed). Nothing was written.",
       );
     }
     if (answer.action !== "accept" || answer.content?.confirm !== true) {

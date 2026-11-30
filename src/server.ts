@@ -18,7 +18,6 @@ import { registerWriteTools } from "./tools/write.js";
 import { BackupStore } from "./write/backups.js";
 import { WINDOW_MS, WriteCap } from "./write/cap.js";
 import { ChangeJournal } from "./write/journal.js";
-import { CONFIRM_TIMEOUT_MS } from "./tools/confirm.js";
 import type { WriteContext } from "./write/service.js";
 
 export const INSTRUCTIONS =
@@ -84,7 +83,7 @@ export function createToolContext(config: Config, deps: ServerDeps = {}): WriteC
     ),
     batchMaxOperations: config.batchMaxOperations,
     confirmWithUser: config.confirmWithUser,
-    confirmTimeoutMs: deps.confirmTimeoutMs ?? CONFIRM_TIMEOUT_MS,
+    confirmTimeoutMs: deps.confirmTimeoutMs ?? config.confirmTimeoutSeconds * 1000,
     enableDelete: config.enableDelete,
     client,
     access: config.access,
