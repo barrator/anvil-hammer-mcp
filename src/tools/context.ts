@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { IdCache } from "../ids/cache.js";
+import type { WorldExporter } from "../export/index.js";
 import type { SearchIndex } from "../search/index.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { type Json, WorldAnvilApiError, type WorldAnvilClient } from "../api/client.js";
@@ -19,6 +20,8 @@ export interface ToolContext {
   search: SearchIndex;
   /** The server's clock (tests set it). */
   now: () => Date;
+  /** World exports (wa_export), shared by every session. */
+  exporter: WorldExporter;
   access: AccessPolicy;
   resolver: WorldResolver;
   sessions: SessionStore;

@@ -12,6 +12,7 @@ import {
 } from "../write/cap.js";
 import { DEFAULT_JOURNAL_RETENTION_DAYS } from "../write/journal.js";
 import { DEFAULT_INDEX_RETENTION_DAYS } from "../search/index.js";
+import { DEFAULT_EXPORT_RETENTION_DAYS } from "../export/index.js";
 
 export interface Config {
   secrets: Secrets;
@@ -25,6 +26,9 @@ export interface Config {
   indexSecrets: boolean;
   /** A world's search index not refreshed for this many days is deleted. */
   indexRetentionDays: number;
+  /** Absolute path of the exports folder (wa_export). */
+  exportDir: string;
+  exportRetentionDays: number;
   backupRetentionDays: number;
   /** Absolute path of the logs folder: the change journal (hosted mode adds the technical log). */
   logDir: string;
@@ -121,6 +125,7 @@ export function loadConfig(env: Env = process.env, o: { filesOnly?: boolean } = 
   const explicitDir = env.WA_BACKUP_DIR?.trim();
   const indexDir = env.WA_INDEX_DIR?.trim();
   const logDir = env.WA_LOG_DIR?.trim();
+  const exportDir = env.WA_EXPORT_DIR?.trim();
   return {
     secrets,
     access,
@@ -128,6 +133,14 @@ export function loadConfig(env: Env = process.env, o: { filesOnly?: boolean } = 
     backupDir: explicitDir ? resolve(explicitDir) : defaultBackupDir(env),
     indexDir: indexDir ? resolve(indexDir) : defaultDataDir(env, "index"),
     indexSecrets: boolVar(env, "WA_INDEX_SECRETS", true),
+    exportDir: exportDir ? resolve(exportDir) : defaultDataDir(env, "exports"),
+    exportRetentionDays: intVar(
+      env,
+      "WA_EXPORT_RETENTION_DAYS",
+      1,
+      DEFAULT_EXPORT_RETENTION_DAYS,
+      3650,
+    ),
     indexRetentionDays: intVar(
       env,
       "WA_INDEX_RETENTION_DAYS",

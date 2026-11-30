@@ -6,6 +6,7 @@ export const ALL_TOOLS = [
   "wa_list",
   "wa_list_articles",
   "wa_search",
+  "wa_export",
   "wa_create",
   "wa_update",
   "wa_create_article",

@@ -41,6 +41,7 @@ services:
       WA_CONFIRM_WITH_USER: ${WA_CONFIRM_WITH_USER:-auto}
       WA_INDEX_SECRETS: ${WA_INDEX_SECRETS:-true}
       WA_INDEX_RETENTION_DAYS: ${WA_INDEX_RETENTION_DAYS:-90}
+      WA_EXPORT_RETENTION_DAYS: ${WA_EXPORT_RETENTION_DAYS:-30}
       NODE_OPTIONS: --max-old-space-size=${WA_NODE_HEAP_MB:-160}
     secrets:
       - wa_app_key
@@ -51,6 +52,7 @@ services:
       - ./data/backups:/data/backups
       - ./data/index:/data/index
       - ./data/logs:/data/logs
+      - ./data/exports:/data/exports
     extra_hosts:
       # The only names the server needs; both lead to the gateway.
       - "www.worldanvil.com:10.213.70.2"

@@ -36,6 +36,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     maxBatchWritesPerHour: 300,
     batchMaxOperations: 25,
     confirmWithUser: "auto",
+    exportDir: mkdtempSync(join(tmpdir(), "ahm-exports-")),
+    exportRetentionDays: 30,
     indexSecrets: true,
     indexRetentionDays: 90,
     enableDelete: false,

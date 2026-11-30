@@ -66,6 +66,8 @@ async function blockedServer(): Promise<{ call: Call; calls: () => number }> {
     maxBatchWritesPerHour: 1000,
     batchMaxOperations: 25,
     confirmWithUser: "auto",
+    exportDir: mkdtempSync(join(tmpdir(), "ahm-live-exports-")),
+    exportRetentionDays: 1,
     indexSecrets: true,
     indexRetentionDays: 1,
     enableDelete: false,

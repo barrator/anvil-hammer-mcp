@@ -1,5 +1,6 @@
 import { IdCache } from "./ids/cache.js";
 import { SearchIndex } from "./search/index.js";
+import { WorldExporter } from "./export/index.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { type ClientOptions, WorldAnvilClient } from "./api/client.js";
 import type { Config } from "./config/index.js";
@@ -9,6 +10,7 @@ import { WorldResolver } from "./resolver.js";
 import { SessionStore } from "./session.js";
 import { registerReadTools } from "./tools/read.js";
 import { registerBatchTool } from "./tools/batch.js";
+import { registerExportTool } from "./tools/export.js";
 import { registerSearchTool } from "./tools/search.js";
 import { registerSecretTool, registerTimelineEventTool } from "./tools/upsert.js";
 import { registerWriteTools } from "./tools/write.js";
@@ -51,11 +53,19 @@ export function createToolContext(config: Config, deps: ServerDeps = {}): WriteC
   );
   // Indexes of worlds the server may not read, too old, or holding secrets no longer indexed.
   search.prune();
+  const exporter = new WorldExporter(
+    config.exportDir,
+    config.access,
+    config.exportRetentionDays,
+    now,
+  );
+  exporter.prune();
   return {
     backups: new BackupStore(config.backupDir, config.backupRetentionDays, deps.now),
     ids: new IdCache(config.indexDir, deps.now),
     search,
     now,
+    exporter,
     journal,
     // The count of the last hour survives a restart: it starts from the journal.
     writeCap: new WriteCap(
@@ -96,6 +106,7 @@ export function createServerForContext(ctx: WriteContext): McpServer {
   );
   registerReadTools(server, ctx);
   registerSearchTool(server, ctx);
+  registerExportTool(server, ctx);
   registerWriteTools(server, ctx);
   registerSecretTool(server, ctx);
   registerTimelineEventTool(server, ctx);
