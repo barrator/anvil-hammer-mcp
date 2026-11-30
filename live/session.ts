@@ -3,13 +3,13 @@
  * the harness only (writes limited to MCP-TEST- elements of the test world,
  * recorded in the ledger).
  */
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { type Json, WorldAnvilClient } from "../src/api/client.js";
-import { AccessPolicy } from "../src/config/access.js";
+import { type AccessLevel, AccessPolicy } from "../src/config/access.js";
 import type { Config } from "../src/config/index.js";
 import { loadSecrets } from "../src/config/secrets.js";
 import { DEFAULT_MAX_RESPONSE_CHARS } from "../src/constants.js";
@@ -34,7 +34,7 @@ export interface LiveSession {
   backupDir: string;
   /** The server's index folder for this run (discovered-ID cache), temporary. */
   indexDir: string;
-  /** The server's exports folder for this run, temporary. */
+  /** The server's exports folder for this run, inside indexDir: created by the first export only. */
   exportDir: string;
 }
 
@@ -52,7 +52,8 @@ export async function openLiveSession(): Promise<LiveSession> {
   });
   const backupDir = mkdtempSync(join(tmpdir(), "ahm-live-e-"));
   const indexDir = mkdtempSync(join(tmpdir(), "ahm-live-index-"));
-  const exportDir = mkdtempSync(join(tmpdir(), "ahm-live-exports-"));
+  // Created by the first export only, so runs that export nothing leave no empty folder.
+  const exportDir = join(indexDir, "exports");
   const config: Config = {
     secrets,
     access: new AccessPolicy(new Map([[live.testWorldId, "full_edit"]])),
@@ -69,6 +70,7 @@ export async function openLiveSession(): Promise<LiveSession> {
     confirmWithUser: "auto",
     exportDir,
     exportRetentionDays: 1,
+    modelPrefix: "_template_",
     indexSecrets: true,
     indexRetentionDays: 1,
     enableDelete: true,
@@ -94,6 +96,81 @@ export async function openLiveSession(): Promise<LiveSession> {
     backupDir,
     indexDir,
     exportDir,
+  };
+}
+
+export interface ExtraServer {
+  call: Call;
+  /** Calls this server sent to World Anvil (through the harness). */
+  calls: () => number;
+  config: Config;
+  /** Removes this server's temporary folders (not an exportDir given in overrides). */
+  close: () => void;
+}
+
+/**
+ * A second server through the same harness, with its own access levels and
+ * temporary folders (created only when used, all in one folder that close()
+ * removes). Read-only: delete is off.
+ */
+export async function openExtraServer(
+  levels: Map<string, AccessLevel>,
+  overrides: Partial<Config> = {},
+): Promise<ExtraServer> {
+  const live = loadLiveConfig();
+  const guard = createGuardedFetch(fetch, {
+    testWorldId: live.testWorldId,
+    ledger: new Ledger(live.ledgerFile),
+    readOnly: true,
+  });
+  const root = mkdtempSync(join(tmpdir(), "ahm-live-extra-"));
+  let calls = 0;
+  const config: Config = {
+    secrets: loadSecrets(process.env),
+    access: new AccessPolicy(levels),
+    maxResponseChars: DEFAULT_MAX_RESPONSE_CHARS,
+    backupDir: join(root, "backups"),
+    indexDir: join(root, "index"),
+    backupRetentionDays: 1,
+    logDir: join(root, "logs"),
+    journalRetentionDays: 1,
+    maxWritesPerHour: 1000,
+    maxBatchWritesPerHour: 1000,
+    batchMaxOperations: 25,
+    confirmWithUser: "auto",
+    exportDir: join(root, "exports"),
+    exportRetentionDays: 1,
+    modelPrefix: "_template_",
+    indexSecrets: true,
+    indexRetentionDays: 1,
+    enableDelete: false,
+    ...overrides,
+  };
+  const server = createServer(config, {
+    clientOptions: {
+      fetch: (input, init) => {
+        calls++;
+        return guard.fetch(input, init);
+      },
+    },
+  });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "live-extra", version: "0" });
+  await Promise.all([server.connect(a), client.connect(b)]);
+  return {
+    call: async (name, args = {}) => {
+      const r = await client.callTool({ name, arguments: args });
+      return {
+        isError: r.isError === true,
+        text: (r.content as { text: string }[]).map((x) => x.text).join("\n"),
+      };
+    },
+    calls: () => calls,
+    config,
+    close: () => {
+      void client.close();
+      rmSync(root, { recursive: true, force: true });
+    },
   };
 }
 

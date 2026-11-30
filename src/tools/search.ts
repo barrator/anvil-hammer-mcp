@@ -16,18 +16,21 @@ import { ownUserId } from "./read.js";
 
 const MAX_LIMIT = 50;
 
-/** "3 h ago", "2 d ago"… */
-export function age(iso: string | undefined, now: Date): string {
-  if (!iso) return "never refreshed";
+/** "12 min", "3 h", "2 d": time since an ISO date. */
+export function elapsed(iso: string, now: Date): string {
   const ms = now.getTime() - Date.parse(iso);
   const min = Math.max(0, Math.round(ms / 60_000));
-  const when =
-    min < 60
-      ? `${min} min`
-      : min < 48 * 60
-        ? `${Math.round(min / 60)} h`
-        : `${Math.round(min / 1440)} d`;
-  return `refreshed ${when} ago (${iso.slice(0, 16)}Z)`;
+  return min < 60
+    ? `${min} min`
+    : min < 48 * 60
+      ? `${Math.round(min / 60)} h`
+      : `${Math.round(min / 1440)} d`;
+}
+
+/** "refreshed 3 h ago (…)" */
+export function age(iso: string | undefined, now: Date): string {
+  if (!iso) return "never refreshed";
+  return `refreshed ${elapsed(iso, now)} ago (${iso.slice(0, 16)}Z)`;
 }
 
 function statusLine(s: WorldStatus, now: Date): string {

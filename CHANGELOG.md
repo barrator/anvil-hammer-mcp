@@ -2,7 +2,9 @@
 
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.0] - 2026-11-30
+
+Batch writes, model articles, world export and a consistency check.
 
 ### Added
 
@@ -10,6 +12,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 - Confirmation by the user: when the MCP client supports elicitation, a batch and each delete are approved by the user first, from a summary; anything but a yes writes nothing (`WA_CONFIRM_WITH_USER=auto|off`). Without elicitation, a batch relies on its token, which the assistant obtains itself: it guards against mistakes, it is not an approval.
 - `remove_sidebar_lines` on updates: remove `--Key::Value--` lines by key without rewriting the rest of the text.
 - `wa_export`: a complete copy of a world in a local folder (`WA_EXPORT_DIR`): one JSON file per element with its original text, secrets included, and a manifest. About 40 elements per call, resumable; only counts, the folder and its size are returned. Kept 30 days (`WA_EXPORT_RETENTION_DAYS`).
+- `wa_check`: looks for problems in the latest complete export of a world, on disk, without calling World Anvil and without changing anything: mentions and links to elements that do not exist or are in another world, articles without a category, public model pages, organizations, locations and settlements without a type, persons with no family or organization, one-way relations from an organization to a person, public elements in a private category, duplicate titles, and text still identical to the model's. A count per kind and up to 50 IDs and titles each, never text. Model pages are those whose title starts with `_template_` (`WA_MODEL_PREFIX`). The text of secrets is analysed only when they are indexed (`WA_INDEX_SECRETS`).
 - Model articles: `wa_create_article` with `model_id` (alone or in a batch) copies a model page's template, category, subscriber groups, type, tags and icon, and text fields listed in `copy_text`; the content comes from the request, the model is only read, the dry run shows what is copied.
 
 ### Upgrade note

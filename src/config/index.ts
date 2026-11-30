@@ -13,6 +13,7 @@ import {
 import { DEFAULT_JOURNAL_RETENTION_DAYS } from "../write/journal.js";
 import { DEFAULT_INDEX_RETENTION_DAYS } from "../search/index.js";
 import { DEFAULT_EXPORT_RETENTION_DAYS } from "../export/index.js";
+import { DEFAULT_MODEL_PREFIX } from "../check/index.js";
 
 export interface Config {
   secrets: Secrets;
@@ -29,6 +30,8 @@ export interface Config {
   /** Absolute path of the exports folder (wa_export). */
   exportDir: string;
   exportRetentionDays: number;
+  /** Title prefix of model articles (WA_MODEL_PREFIX, default "_template_"), for wa_check. */
+  modelPrefix: string;
   backupRetentionDays: number;
   /** Absolute path of the logs folder: the change journal (hosted mode adds the technical log). */
   logDir: string;
@@ -88,6 +91,17 @@ export function defaultDataDir(env: Env, name: string, home = homedir()): string
   return join(base, SERVER_NAME, name);
 }
 
+/** WA_MODEL_PREFIX: 1 to 50 characters on one line, spaces around it ignored. */
+function modelPrefixVar(env: Env): string {
+  const raw = env.WA_MODEL_PREFIX;
+  if (raw === undefined || !raw.trim()) return DEFAULT_MODEL_PREFIX;
+  const v = raw.trim();
+  // eslint-disable-next-line no-control-regex
+  if (v.length > 50 || /[\u0000-\u001f\u007f]/.test(v))
+    throw new ConfigError("WA_MODEL_PREFIX must be 1 to 50 characters on one line.");
+  return v;
+}
+
 function confirmVar(env: Env): "auto" | "off" {
   const raw = env.WA_CONFIRM_WITH_USER?.trim().toLowerCase();
   if (!raw || raw === "auto") return "auto";
@@ -141,6 +155,7 @@ export function loadConfig(env: Env = process.env, o: { filesOnly?: boolean } = 
       DEFAULT_EXPORT_RETENTION_DAYS,
       3650,
     ),
+    modelPrefix: modelPrefixVar(env),
     indexRetentionDays: intVar(
       env,
       "WA_INDEX_RETENTION_DAYS",

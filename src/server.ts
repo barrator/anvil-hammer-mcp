@@ -10,6 +10,7 @@ import { WorldResolver } from "./resolver.js";
 import { SessionStore } from "./session.js";
 import { registerReadTools } from "./tools/read.js";
 import { registerBatchTool } from "./tools/batch.js";
+import { registerCheckTool } from "./tools/check.js";
 import { registerExportTool } from "./tools/export.js";
 import { registerSearchTool } from "./tools/search.js";
 import { registerSecretTool, registerTimelineEventTool } from "./tools/upsert.js";
@@ -66,6 +67,7 @@ export function createToolContext(config: Config, deps: ServerDeps = {}): WriteC
     search,
     now,
     exporter,
+    modelPrefix: config.modelPrefix,
     journal,
     // The count of the last hour survives a restart: it starts from the journal.
     writeCap: new WriteCap(
@@ -107,6 +109,7 @@ export function createServerForContext(ctx: WriteContext): McpServer {
   registerReadTools(server, ctx);
   registerSearchTool(server, ctx);
   registerExportTool(server, ctx);
+  registerCheckTool(server, ctx);
   registerWriteTools(server, ctx);
   registerSecretTool(server, ctx);
   registerTimelineEventTool(server, ctx);

@@ -79,8 +79,8 @@ function childTypes(parent: string): TypeDef[] {
   );
 }
 
-/** World types that no chain of lists reaches from the world (notebooks have no list route). */
-export function notListable(): string[] {
+/** World types that a chain of lists reaches from the world: the types an export can hold. */
+export function listableTypes(): Set<string> {
   const reached = new Set<string>(["world"]);
   let grew = true;
   while (grew) {
@@ -91,6 +91,12 @@ export function notListable(): string[] {
         grew = true;
       }
   }
+  return reached;
+}
+
+/** World types that no chain of lists reaches from the world (notebooks have no list route). */
+export function notListable(): string[] {
+  const reached = listableTypes();
   return Object.values(REGISTRY)
     .filter((t) => isWorldType(t) && t.verbs.includes("get") && !reached.has(t.name))
     .map((t) => t.name)
@@ -141,6 +147,14 @@ export class WorldExporter {
     } catch {
       return [];
     }
+  }
+
+  /** The newest export of a world, complete or not. */
+  newest(world: string): { dir: string; manifest: Manifest } | undefined {
+    if (!this.access.canRead(world)) return undefined;
+    const dir = this.exports(world)[0];
+    const manifest = dir ? this.readManifest(dir) : undefined;
+    return dir && manifest ? { dir, manifest } : undefined;
   }
 
   /** The newest complete export of a world, for the consistency check. */

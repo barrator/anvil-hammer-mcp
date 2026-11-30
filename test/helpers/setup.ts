@@ -38,6 +38,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     confirmWithUser: "auto",
     exportDir: mkdtempSync(join(tmpdir(), "ahm-exports-")),
     exportRetentionDays: 30,
+    modelPrefix: "_template_",
     indexSecrets: true,
     indexRetentionDays: 90,
     enableDelete: false,

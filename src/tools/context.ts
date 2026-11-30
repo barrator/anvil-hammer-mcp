@@ -22,6 +22,8 @@ export interface ToolContext {
   now: () => Date;
   /** World exports (wa_export), shared by every session. */
   exporter: WorldExporter;
+  /** Title prefix of model articles (WA_MODEL_PREFIX), for wa_check. */
+  modelPrefix: string;
   access: AccessPolicy;
   resolver: WorldResolver;
   sessions: SessionStore;
