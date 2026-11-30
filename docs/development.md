@@ -77,6 +77,24 @@ The release workflow (`.github/workflows/release.yml`) then:
 - checks that the tag matches `package.json` and has a CHANGELOG section, and runs every check, without any dependency cache (release builds);
 - publishes the image `ghcr.io/barrator/anvil-hammer-mcp` with the tags `X.Y.Z`, `X.Y`, `X` and `latest` (`latest` follows the last stable tag pushed, so a patch for an older line moves it back; pre-releases never get it);
 - publishes the npm package through **trusted publishing** (OIDC) in the GitHub environment `npm`, which needs the owner's approval. No npm token is stored anywhere. The job checks Node.js ≥ 22.14.0, npm ≥ 11.5.1 and that `repository.url` matches the repository, skips a version already on npm, and says what to check on npmjs.com if npm refuses the publish;
-- creates the GitHub release with the CHANGELOG section as notes, or leaves alone a release that already exists. Push only the tag; there is no need to create the release by hand.
+- creates the GitHub release with the CHANGELOG section as notes. A release that already exists for the tag gets the notes when its description is empty, and is left as it is when it has one. Push only the tag; there is no need to create the release by hand.
 
 On npmjs.com, the package's trusted publisher is: GitHub Actions, `barrator` / `anvil-hammer-mcp`, workflow `release.yml`, environment `npm`, allowed action **npm publish**. Publishing access is set to "Require two-factor authentication and disallow tokens".
+
+## API watch
+
+World Anvil's API is in beta, and its official spec (OpenAPI, in YAML, split into many files) changes without notice. Every Monday, `.github/workflows/api-watch.yml` runs `scripts/api-watch.mjs`, which:
+
+- downloads the spec and reduces it to a structural summary: each route with its verbs, each schema reached from a route with its field names; never descriptions or examples;
+- compares it with `docs/api-reference.json`, the summary this server was last checked against;
+- when they differ, opens an issue titled "World Anvil API spec changed" listing the routes, verbs, schemas and fields added or removed, or comments on the one already open; the same differences are reported once.
+
+The job holds `issues: write` and nothing else. It does not check the repository out: it reads the script and the reference at its own commit from the repository's public raw URLs. The script has no dependency (it carries a reader for the subset of YAML the spec uses, checked against a full YAML parser on the whole spec, and it refuses anything else rather than guess). A run that cannot read the spec fails, and GitHub reports the failure.
+
+```bash
+node scripts/api-watch.mjs                  # compare today's spec with the reference
+node scripts/api-watch.mjs --out report.md  # also write the issue text when they differ
+node scripts/api-watch.mjs --write          # replace the reference with today's spec
+```
+
+When an issue opens: compare the changes with the registry (`src/registry/`), fix it and run the live tests that cover what changed, then update the reference with `--write` in a pull request and close the issue. To test the issue path, run the workflow by hand with `test_issue` checked: it drops one route from the reference before comparing and opens an "API watch: test issue" to close.

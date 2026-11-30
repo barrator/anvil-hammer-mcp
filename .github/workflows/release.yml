@@ -159,12 +159,18 @@ jobs:
           node-version: 26
       - name: Release notes from CHANGELOG.md
         run: node scripts/changelog-section.mjs "${GITHUB_REF_NAME#v}" > release-notes.md
-      - name: Create the GitHub release, or keep the one already there
+      - name: Create the GitHub release, or fill an existing one that has no notes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
-            echo "The release ${GITHUB_REF_NAME} already exists (created by hand?): left as it is."
+            body="$(gh release view "${GITHUB_REF_NAME}" --json body --jq .body)"
+            if [ -z "$(printf '%s' "${body}" | tr -d '[:space:]')" ]; then
+              gh release edit "${GITHUB_REF_NAME}" --notes-file release-notes.md
+              echo "The release ${GITHUB_REF_NAME} existed with an empty description: the CHANGELOG notes were copied into it."
+            else
+              echo "The release ${GITHUB_REF_NAME} already exists with a description (written by hand?): left as it is."
+            fi
             exit 0
           fi
           gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes-file release-notes.md --verify-tag
