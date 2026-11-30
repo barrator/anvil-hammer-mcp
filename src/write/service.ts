@@ -85,6 +85,8 @@ export interface WriteOutcome {
   after?: Json;
   backup?: Backup;
   extra?: Json;
+  /** Created from a model article: its ID and the fields copied from it. */
+  copied?: { from: string; fields: string[] };
 }
 
 const WRITE_LEVELS: AccessLevel[] = ["full_edit", "edit_only"];
@@ -496,6 +498,85 @@ export interface CreateInput {
   text?: Omit<TextOptions, "isRestore">;
   /** One operation of a confirmed batch. */
   via?: BatchRef;
+  /** Create an article from a model article of the same world: its structure is copied (stage G). */
+  model?: { id: string; copyText?: string[] };
+}
+
+/** Fields a model article gives a new article, besides its internal types and the texts asked for. */
+const MODEL_FIELDS = ["templateType", "category", "subscribergroups", "tags", "icon"] as const;
+
+const isPlaceholder = (v: unknown) => !!v && typeof v === "object" && (v as Json).id === -1;
+const asRef = (v: unknown) => {
+  const id = v && typeof v === "object" ? (v as Json).id : undefined;
+  return id === undefined || id === null || id === -1 || id === "" ? undefined : { id };
+};
+
+/**
+ * What a model article gives a new one: template, category, subscriber
+ * groups, internal types (an organization's type…), tags and icon, and the
+ * text fields listed in copyText (raw BBCode). The model must be an article of
+ * the new article's world; it is only read. The call's own values win.
+ */
+async function modelFields(
+  ctx: WriteContext,
+  state: SessionState,
+  model: { id: string; copyText?: string[] },
+  body: Json,
+): Promise<{ fields: Json; text: Json; names: string[] }> {
+  const def = getType("article");
+  const target = refId(body.world);
+  const el = await readCurrent(ctx, def, model.id);
+  if (!el) throw notFound("article", model.id);
+  const world = await worldOf(ctx, state, def, model.id, el);
+  if (!ctx.access.canRead(world)) throw notFound("article", model.id);
+  // Like any read after its access check, the model teaches its internal types.
+  learnFrom(ctx.ids, "article", el);
+  if (target !== undefined && world !== target)
+    throw new ToolError(
+      `Refused: the model article "${model.id}" is in another world; a model must be in the new article's world. Nothing was sent.`,
+    );
+  const template = typeof el.templateType === "string" ? el.templateType.toLowerCase() : "article";
+  const given = typeof body.templateType === "string" ? body.templateType.toLowerCase() : undefined;
+  if (given !== undefined && given !== template)
+    throw new ToolError(
+      `Refused: the model is a ${template} article, and the call asks for template ${given}. Give the model's template, or none. Nothing was sent.`,
+    );
+  const fields: Json = {};
+  for (const k of MODEL_FIELDS) {
+    const v = el[k];
+    if (v === undefined || v === null || v === "" || isPlaceholder(v)) continue;
+    if (k === "category") {
+      const r = asRef(v);
+      if (r) fields[k] = r;
+    } else if (k === "subscribergroups") {
+      const list = (Array.isArray(v) ? v : []).map(asRef).filter(Boolean);
+      if (list.length) fields[k] = list;
+    } else fields[k] = v;
+  }
+  fields.templateType = template;
+  const tpl = def.templates?.[template];
+  for (const [k, f] of Object.entries(tpl?.fields ?? {})) {
+    if (f.refType !== "internal") continue;
+    const r = asRef(el[k]);
+    if (r) fields[k] = r;
+  }
+  const text: Json = {};
+  for (const k of model.copyText ?? []) {
+    if (!isTextField(def, template, k))
+      throw new ToolError(
+        `Refused: copy_text lists "${k}", which is not a text field of ${template}. Nothing was sent.`,
+      );
+    if (body[k] !== undefined)
+      throw new ToolError(
+        `Refused: "${k}" is both given and listed in copy_text; give one or the other. Nothing was sent.`,
+      );
+    if (typeof el[k] === "string" && el[k] !== "") text[k] = el[k];
+  }
+  // The call's own values win over the model's.
+  const kept = Object.fromEntries(
+    Object.entries(fields).filter(([k]) => k === "templateType" || body[k] === undefined),
+  );
+  return { fields: kept, text, names: [...Object.keys(kept), ...Object.keys(text)] };
 }
 
 export async function createElement(
@@ -507,6 +588,16 @@ export async function createElement(
   if (def.name === "world")
     throw new ToolError("Refused: worlds cannot be created through this server.");
   assertWritableType(def, "create");
+
+  let fromModel: Awaited<ReturnType<typeof modelFields>> | undefined;
+  if (input.model) {
+    if (def.name !== "article")
+      throw new ToolError(
+        "Refused: a model is an article; it can only create an article. Nothing was sent.",
+      );
+    fromModel = await modelFields(ctx, state, input.model, input.body);
+    input = { ...input, body: { ...fromModel.fields, ...input.body } };
+  }
 
   const template =
     typeof input.body.templateType === "string" ? input.body.templateType : undefined;
@@ -525,7 +616,8 @@ export async function createElement(
   const text = prepareText(def, template, validated.body, undefined, {
     textFormat: input.text?.textFormat ?? "bbcode",
   });
-  let body = text.body;
+  // Texts copied from a model are its BBCode, as it is: never converted.
+  let body = { ...text.body, ...(fromModel?.text ?? {}) };
   validated.warnings.push(...text.warnings);
 
   // Which world? Its own reference, else a parent in the body.
@@ -570,6 +662,9 @@ export async function createElement(
     planned,
     warnings: validated.warnings,
     defaultsApplied: withDefaults.applied,
+    ...(input.model && fromModel
+      ? { copied: { from: input.model.id, fields: fromModel.names } }
+      : {}),
   };
   if (input.dryRun) return { action: "dry_run", ...base };
 

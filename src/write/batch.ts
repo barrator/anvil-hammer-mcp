@@ -60,6 +60,8 @@ export interface OpReport {
   send?: Json;
   before?: Json;
   defaults?: string[];
+  /** Created from a model article: the fields copied from it. */
+  copied?: string[];
   warnings?: string[];
   /** Execution: read-back comparison and backup. */
   stored?: string[];
@@ -257,6 +259,10 @@ export async function dryRunBatch(
       }
       if (op.op === "upsert_article" && plan.kind === "create")
         plan.upsert = { title: op.title, template: templateKey(op.template) };
+      if (op.op === "upsert_article" && match && (op.model_id || op.copy_text))
+        (report.warnings ??= []).push(
+          "model_id and copy_text apply only when the article is created; this one exists and is updated, so they are ignored.",
+        );
       plans.push(plan);
     } catch (err) {
       if (!(err instanceof ToolError || err instanceof WorldAnvilApiError)) throw err;
@@ -324,6 +330,7 @@ async function dryRunOne(
     plan = { kind: "create", type: o.type, title, makesPublic: sent.state === "public" };
     Object.assign(report, { result: "would_create", type: o.type, title });
     if (o.defaultsApplied.length) report.defaults = o.defaultsApplied;
+    if (o.copied) report.copied = o.copied.fields;
   }
   if (o.worldId !== worldId)
     throw new ToolError(
@@ -357,12 +364,15 @@ export function confirmationMessage(worldId: string, pending: PendingBatch): str
   const titles = pending.ops.filter((p) => !p.skip).map((p) => p.title ?? p.id ?? p.type);
   const shownTitles = titles.slice(0, 20).map((t) => (t.length > 80 ? `${t.slice(0, 80)}…` : t));
   const pub = pending.ops.filter((p) => p.makesPublic).length;
+  const creates = count("create");
+  const updates = count("update");
   return [
     `Write to the World Anvil world ${pending.worldTitle ? `"${pending.worldTitle}" ` : ""}(${worldId})?`,
-    [count("create"), count("update")].filter(Boolean).join("; ") + ".",
+    [creates, updates].filter(Boolean).join("; ") + ".",
     `Titles: ${shownTitles.join("; ")}${titles.length > 20 ? `; and ${titles.length - 20} more` : ""}.`,
-    pub ? `${pub} of them will be made PUBLIC.` : "New elements are private and draft.",
-    "A backup is saved before each update.",
+    ...(pub ? [`${pub} of them will be made PUBLIC.`] : []),
+    ...(creates && !pub ? ["New elements are private and draft."] : []),
+    ...(updates ? ["A backup is saved before each update."] : []),
   ].join("\n");
 }
 
@@ -409,7 +419,12 @@ export async function runBatch(
         );
   }
 
-  if (confirm) await confirm(confirmationMessage(worldId, pending));
+  if (confirm) {
+    await confirm(confirmationMessage(worldId, pending));
+    // The user may have taken a while: the budget and the journal are checked again before the first write.
+    ctx.batchCap.checkRoom(pending.ops.filter((p) => !p.skip).length);
+    assertJournalWritable(ctx);
+  }
 
   const batchId = batchIdOf(token);
   const reports: OpReport[] = [];

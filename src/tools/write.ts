@@ -32,6 +32,16 @@ import {
   updateShape,
 } from "./ops.js";
 
+/** A world's title for a confirmation question; undefined if it cannot be read. */
+async function worldTitle(ctx: WriteContext, worldId: string): Promise<string | undefined> {
+  try {
+    const w = await ctx.client.request<Json>("GET", "world", { id: worldId, granularity: "0" });
+    return typeof w.title === "string" ? w.title : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Run a call built by ops.ts through the write service. */
 export async function runCall(
   ctx: WriteContext,
@@ -62,6 +72,13 @@ export function render(ctx: WriteContext, o: WriteOutcome): ReturnType<typeof te
     const verb = o.action.charAt(0).toUpperCase() + o.action.slice(1);
     lines.push(serverLine(`${verb} ${what}.`));
   }
+  if (o.copied)
+    lines.push(
+      serverLine(
+        `Copied from the model article ${o.copied.from}: ${o.copied.fields.join(", ") || "nothing"}` +
+          `${o.action === "dry_run" ? " (their values are in the body above)" : ""}. The model was not changed.`,
+      ),
+    );
   if (o.defaultsApplied.length)
     lines.push(serverLine(`Safe defaults applied: ${o.defaultsApplied.join(", ")}.`));
   if (o.backup) lines.push(serverLine(`Backup saved before the change: ${o.backup.backupId}.`));
@@ -154,7 +171,9 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
         description:
           "Create an article of a template (person, organization, settlement, rank, location, article…). " +
           "Private and draft by default; public only if the user explicitly asks. For probed templates, unknown " +
-          "fields are refused before anything is sent; other templates accept them with a warning." +
+          "fields are refused before anything is sent; other templates accept them with a warning. " +
+          "model_id copies the structure of a model article of the same world (template, category, subscriber " +
+          "groups, type, tags, icon; text only with copy_text); the dry run shows what is copied." +
           TEXT_NOTE,
         inputSchema: { world_id: id("world"), ...createArticleShape, dry_run: dryRun },
         annotations: WRITE,
@@ -288,11 +307,14 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
                 expectedUpdateDate: expected_update_date,
                 dryRun: dry_run,
                 confirm: confirm
-                  ? async (w) =>
-                      confirm(
-                        `Delete the ${w.type} "${w.title ?? w.id}" (${w.id}) in world ${w.worldId}? ` +
+                  ? async (w) => {
+                      const world = await worldTitle(ctx, w.worldId);
+                      await confirm(
+                        `Delete the ${w.type} "${w.title ?? w.id}" (${w.id}) in the World Anvil world ` +
+                          `${world ? `"${world}" ` : ""}(${w.worldId})? ` +
                           "A full backup is saved first; restoring it recreates the element with a new ID.",
-                      )
+                      );
+                    }
                   : undefined,
               }),
             );

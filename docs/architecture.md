@@ -56,7 +56,7 @@ Prefix `wa_`. World IDs are always checked against the access configuration befo
 | `wa_list_worlds` | The owner's worlds with their access level. `blocked` worlds are hidden. |
 | `wa_list_articles` | Articles of a world, filterable by category, template and tag. |
 | `wa_search` | Search titles, tags and text across articles, secrets and timeline events, from a local index rebuilt as needed. (1.1) |
-| `wa_create_article` | Create an article of a given template, with template fields validated against `wa_describe`, links to other articles by ID, and category. Private and draft by default. |
+| `wa_create_article` | Create an article of a given template, with template fields validated against `wa_describe`, links to other articles by ID, and category, or from a model article of the same world (its structure copied). Private and draft by default. |
 | `wa_update_article` | Like `wa_update`, plus an **append** mode (add text at the end of a text field without rewriting it), which is the recommended way to edit text. Replacing a whole text field requires explicit confirmation. |
 | `wa_upsert_secret` | Create or update a secret, attached to an article, optionally restricted to subscriber groups. |
 | `wa_upsert_timeline_event` | Create or update a dated history event in a timeline, linked to articles. |

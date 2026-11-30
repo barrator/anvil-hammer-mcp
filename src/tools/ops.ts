@@ -96,10 +96,35 @@ const articleCommon = {
   raw_bbcode: rawBbcode,
 };
 
+const modelShape = {
+  model_id: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe(
+      "An article of the same world to copy the structure of: template, category, subscriber groups, type, tags and icon. Its content is not copied (see copy_text); the model is only read. Values given in the call win.",
+    ),
+  copy_text: z
+    .array(z.string().trim().min(1))
+    .max(20)
+    .optional()
+    .describe(
+      'With model_id: text fields to copy from the model as they are (raw BBCode), e.g. ["sidebarcontent"] for a sidebar skeleton.',
+    ),
+};
+
 export const createArticleShape = {
   title: z.string().trim().min(1).max(300),
-  template: z.string().trim().min(1).default("article"),
+  template: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe('Default "article", or the model\'s template with model_id.'),
   ...articleCommon,
+  ...modelShape,
 };
 
 export const updateArticleShape = {
@@ -126,6 +151,7 @@ export const upsertArticleShape = {
   append: appendSchema,
   replace_fields: replaceFields,
   remove_sidebar_lines: removeSidebarLines,
+  ...modelShape,
 };
 
 export const createShape = { type: z.enum(TYPE_NAMES), data, raw_bbcode: rawBbcode };
@@ -256,6 +282,12 @@ function articleBody(a: {
 }
 
 export function createArticleCall(a: CreateArticleArgs, worldId: string): WriteCall {
+  if (a.copy_text && !a.model_id)
+    throw new ToolError(
+      "copy_text needs model_id: it copies text from a model article. Nothing was sent.",
+    );
+  // With a model, the template is the model's unless the call names one (it must then be the same).
+  const template = a.template?.toLowerCase() ?? (a.model_id ? undefined : "article");
   return {
     kind: "create",
     input: {
@@ -263,12 +295,13 @@ export function createArticleCall(a: CreateArticleArgs, worldId: string): WriteC
       body: {
         ...articleBody(a),
         title: a.title,
-        templateType: a.template.toLowerCase(),
+        ...(template ? { templateType: template } : {}),
         world: { id: worldId },
       },
       strictTemplates: true,
       linkFields: Object.keys(a.links ?? {}),
       text: textOptions(a.raw_bbcode),
+      ...(a.model_id ? { model: { id: a.model_id, copyText: a.copy_text } } : {}),
     },
   };
 }
