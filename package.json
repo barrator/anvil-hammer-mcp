@@ -1,6 +1,6 @@
 {
   "name": "anvil-hammer-mcp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A safe MCP server for reading and enriching your own World Anvil worlds.",
   "keywords": [
     "mcp",
@@ -53,6 +53,7 @@
     "test:live:batch": "vitest run --config vitest.live.config.ts live/batch.live.test.ts",
     "test:live:model": "vitest run --config vitest.live.config.ts live/model.live.test.ts",
     "test:live:export": "vitest run --config vitest.live.config.ts live/export.live.test.ts",
+    "test:live:check": "vitest run --config vitest.live.config.ts live/check.live.test.ts",
     "check:package": "node scripts/check-package.mjs",
     "docs:templates": "WA_WRITE_TEMPLATES_DOC=1 vitest run test/templates-doc.test.ts",
     "privacy-scan": "node scripts/privacy-scan.mjs"

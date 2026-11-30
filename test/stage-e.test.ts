@@ -503,8 +503,8 @@ describe("tool groups (WA_TOOLS)", () => {
   };
 
   it("full exposes every tool (delete only when enabled); essential exposes 9", async () => {
-    expect(await names(undefined)).toHaveLength(15);
-    expect(await names(undefined, true)).toHaveLength(16);
+    expect(await names(undefined)).toHaveLength(16);
+    expect(await names(undefined, true)).toHaveLength(17);
     const essential = await names(parseTools("essential", false));
     expect(essential).toEqual(
       [

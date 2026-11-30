@@ -16,6 +16,9 @@
  * created and deleted; location template) and timeline. Their "promotion"
  * sections give fields, kinds and verbs; phantom fields (returned but ignored
  * on create) are left out. Verbs also come from the stage B write runs.
+ * Stage G model run (owner, 2026-11-30): article.icon written through the API
+ * is stored and read back, and copied from a model article, alone and in a
+ * batch. It was already verified (E1 coverage, kind string): nothing to change.
  */
 /** JSON kind of a value seen live (template probe, coverage probe). */
 export type ObservedKind = "string" | "number" | "boolean" | "ref" | "array" | "object";

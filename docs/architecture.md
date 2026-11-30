@@ -62,6 +62,7 @@ Prefix `wa_`. World IDs are always checked against the access configuration befo
 | `wa_upsert_timeline_event` | Create or update a dated history event in a timeline, linked to articles. |
 | `wa_restore` | Restore an element from one of its backups; lists available backups when none is given. |
 | `wa_export` | A complete copy of a world to a local folder (one JSON file per element and a manifest), bounded per call and resumable; only counts, path and size are returned. (1.2) |
+| `wa_check` | Problems in the latest complete export of a world (broken mentions and links, missing categories and types, one-way relations, public models, duplicates…), read from disk without calling World Anvil; counts and up to 50 IDs and titles per kind, never text; corrects nothing. (1.2) |
 | `wa_batch` | Several creates, updates and upserts on one world: a dry run first, then the run with the dry run's token, and the user's approval when the client supports elicitation. Own hourly budget. (1.2) |
 
 ### Tool groups

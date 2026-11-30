@@ -68,6 +68,7 @@ async function blockedServer(): Promise<{ call: Call; calls: () => number }> {
     confirmWithUser: "auto",
     exportDir: mkdtempSync(join(tmpdir(), "ahm-live-exports-")),
     exportRetentionDays: 1,
+    modelPrefix: "_template_",
     indexSecrets: true,
     indexRetentionDays: 1,
     enableDelete: false,

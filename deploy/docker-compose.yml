@@ -42,6 +42,7 @@ services:
       WA_INDEX_SECRETS: ${WA_INDEX_SECRETS:-true}
       WA_INDEX_RETENTION_DAYS: ${WA_INDEX_RETENTION_DAYS:-90}
       WA_EXPORT_RETENTION_DAYS: ${WA_EXPORT_RETENTION_DAYS:-30}
+      WA_MODEL_PREFIX: ${WA_MODEL_PREFIX:-_template_}
       NODE_OPTIONS: --max-old-space-size=${WA_NODE_HEAP_MB:-160}
     secrets:
       - wa_app_key
