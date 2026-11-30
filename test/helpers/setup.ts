@@ -53,6 +53,8 @@ export async function connect(
     now?: () => Date;
     /** A client that declares form elicitation and answers with this (stage G confirmations). */
     elicit?: (message: string) => ElicitResult | Promise<ElicitResult>;
+    /** The elicitation capability the client declares; default {form: {}}. {} is the older form. */
+    elicitCapability?: Record<string, unknown>;
     confirmTimeoutMs?: number;
   } = {},
 ) {
@@ -69,7 +71,7 @@ export async function connect(
   const elicited: string[] = [];
   const client = new Client(
     { name: "test", version: "0" },
-    opts.elicit ? { capabilities: { elicitation: { form: {} } } } : {},
+    opts.elicit ? { capabilities: { elicitation: opts.elicitCapability ?? { form: {} } } } : {},
   );
   if (opts.elicit) {
     const answer = opts.elicit;

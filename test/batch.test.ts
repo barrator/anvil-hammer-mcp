@@ -476,7 +476,7 @@ describe("confirmation by the user (elicitation)", () => {
     const d = await yes.call("wa_delete", { type: "article", id: "article-full-0001" });
     expect(d.isError, d.text).toBe(false);
     expect(yes.elicited[0]).toMatch(
-      /^Delete the article "Deletable Article" \(article-full-0001\) in world world-full-0004\? A full backup is saved first/,
+      /^Delete the article "Deletable Article" \(article-full-0001\) in the World Anvil world "Testland Delta" \(world-full-0004\)\? A full backup is saved first/,
     );
 
     const no = await setup({
@@ -494,6 +494,71 @@ describe("confirmation by the user (elicitation)", () => {
     expect(
       (await plain.call("wa_delete", { type: "article", id: "article-full-0001" })).isError,
     ).toBe(false);
+  });
+
+  it("recognizes the older capability form, elicitation: {}", async () => {
+    const { call, fake, elicited } = await setup({
+      elicitCapability: {},
+      elicit: () => ({ action: "decline" }),
+    });
+    const dry = await call("wa_batch", { world_id: EDIT, operations: two });
+    expect(dry.text).toMatch(/The user will then be asked to approve the batch/);
+    const run = await call("wa_batch", {
+      world_id: EDIT,
+      operations: two,
+      confirm: tokenOf(dry.text)!,
+    });
+    expect(run.text).toMatch(/the user declined/);
+    expect(elicited).toHaveLength(1);
+    expect(writes(fake.calls)).toHaveLength(0);
+  });
+
+  it("says what applies: no backup line without updates, no privacy line without creates", async () => {
+    const { call, elicited } = await setup({
+      elicit: () => ({ action: "accept", content: { confirm: true } }),
+    });
+    for (const ops of [
+      [{ op: "create_article", title: "Invented Only Create" }],
+      [{ op: "update_article", id: "article-edit-0001", fields: { nickname: "Only update" } }],
+    ]) {
+      const t = tokenOf((await call("wa_batch", { world_id: EDIT, operations: ops })).text)!;
+      await call("wa_batch", { world_id: EDIT, operations: ops, confirm: t });
+    }
+    expect(elicited[0]).toContain("New elements are private and draft.");
+    expect(elicited[0]).not.toContain("backup");
+    expect(elicited[1]).toContain("A backup is saved before each update.");
+    expect(elicited[1]).not.toContain("New elements");
+  });
+
+  it("checks the budget again after the user's answer, before the first write", async () => {
+    const a = [
+      { op: "create_article", title: "Invented Batch A1" },
+      { op: "create_article", title: "Invented Batch A2" },
+    ];
+    const b = [
+      { op: "create_article", title: "Invented Batch B1" },
+      { op: "create_article", title: "Invented Batch B2" },
+    ];
+    let other: (() => Promise<unknown>) | undefined;
+    const c = await setup({
+      config: { maxBatchWritesPerHour: 3 },
+      elicit: async (message) => {
+        // While the user reads batch A's question, batch B runs and takes most of the budget.
+        if (message.includes("Invented Batch A1") && other) {
+          const run = other;
+          other = undefined;
+          await run();
+        }
+        return { action: "accept", content: { confirm: true } };
+      },
+    });
+    const ta = tokenOf((await c.call("wa_batch", { world_id: EDIT, operations: a })).text)!;
+    const tb = tokenOf((await c.call("wa_batch", { world_id: EDIT, operations: b })).text)!;
+    other = () => c.call("wa_batch", { world_id: EDIT, operations: b, confirm: tb });
+    const r = await c.call("wa_batch", { world_id: EDIT, operations: a, confirm: ta });
+    expect(r.text).toMatch(/these 2 writes do not fit in the hourly limit: 2 batch write\(s\)/);
+    expect(c.fake.data.articles.some((x) => x.title === "Invented Batch A1")).toBe(false);
+    expect(c.fake.data.articles.some((x) => x.title === "Invented Batch B1")).toBe(true);
   });
 
   it("waits for the MRTR switch: the SDK still negotiates only versions with server-initiated requests", () => {

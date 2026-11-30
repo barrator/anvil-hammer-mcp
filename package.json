@@ -51,6 +51,7 @@
     "test:live:ids": "vitest run --config vitest.live.config.ts live/ids.live.test.ts",
     "test:live:search": "vitest run --config vitest.live.config.ts live/search.live.test.ts",
     "test:live:batch": "vitest run --config vitest.live.config.ts live/batch.live.test.ts",
+    "test:live:model": "vitest run --config vitest.live.config.ts live/model.live.test.ts",
     "check:package": "node scripts/check-package.mjs",
     "docs:templates": "WA_WRITE_TEMPLATES_DOC=1 vitest run test/templates-doc.test.ts",
     "privacy-scan": "node scripts/privacy-scan.mjs"

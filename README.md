@@ -103,22 +103,22 @@ Before the first real change, I suggest working in a test world, and asking for 
 
 The assistant gets these tools. It picks them itself; you just ask in plain language.
 
-| Tool                       | Purpose                                                                                                    |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `wa_list_worlds`           | Your worlds, with the access level this server grants for each. Blocked worlds are hidden.                 |
-| `wa_describe`              | Element types, their fields (tested against the real API or not) and known quirks.                         |
-| `wa_get`                   | Read one element by type and ID.                                                                           |
-| `wa_list`                  | List every element of a type in a world.                                                                   |
-| `wa_list_articles`         | A world's articles, filtered by category, template or tag.                                                 |
-| `wa_search`                | Find words in the titles, tags and text of articles, secrets and timeline events, from a local index.      |
-| `wa_create_article`        | Create an article of a template (person, organization, settlement, rank…), with links and category.        |
-| `wa_update_article`        | Update only the given fields of an article, checked against its template; can remove sidebar lines by key. |
-| `wa_create`, `wa_update`   | Create or update any other kind of element.                                                                |
-| `wa_upsert_secret`         | Create or update a secret, attached to an article, optionally restricted to subscriber groups.             |
-| `wa_upsert_timeline_event` | Create or update a dated timeline event, linked to articles, with its column on parallel timelines.        |
-| `wa_batch`                 | Several creates and updates on one world at once, after a dry run (see below).                             |
-| `wa_restore`               | List an element's backups, or put it back as it was.                                                       |
-| `wa_delete`                | Delete an element. Not offered at all unless `WA_ENABLE_DELETE=true`.                                      |
+| Tool                       | Purpose                                                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `wa_list_worlds`           | Your worlds, with the access level this server grants for each. Blocked worlds are hidden.                                   |
+| `wa_describe`              | Element types, their fields (tested against the real API or not) and known quirks.                                           |
+| `wa_get`                   | Read one element by type and ID.                                                                                             |
+| `wa_list`                  | List every element of a type in a world.                                                                                     |
+| `wa_list_articles`         | A world's articles, filtered by category, template or tag.                                                                   |
+| `wa_search`                | Find words in the titles, tags and text of articles, secrets and timeline events, from a local index.                        |
+| `wa_create_article`        | Create an article of a template (person, organization, settlement, rank…), with links and category, or from a model article. |
+| `wa_update_article`        | Update only the given fields of an article, checked against its template; can remove sidebar lines by key.                   |
+| `wa_create`, `wa_update`   | Create or update any other kind of element.                                                                                  |
+| `wa_upsert_secret`         | Create or update a secret, attached to an article, optionally restricted to subscriber groups.                               |
+| `wa_upsert_timeline_event` | Create or update a dated timeline event, linked to articles, with its column on parallel timelines.                          |
+| `wa_batch`                 | Several creates and updates on one world at once, after a dry run (see below).                                               |
+| `wa_restore`               | List an element's backups, or put it back as it was.                                                                         |
+| `wa_delete`                | Delete an element. Not offered at all unless `WA_ENABLE_DELETE=true`.                                                        |
 
 The server knows every kind of element in the World Anvil API: worlds, articles and their templates, categories, secrets, subscriber groups, timelines and their events, maps, layers and markers, notebooks and notes, statblocks, variables, canvases, chronicles, images and manuscripts. The API is still in beta and its documentation is incomplete, so I test the server against a real test world. A type or field seen in a real response there is marked as verified; the others are marked unverified, and the assistant can see which is which through `wa_describe`. The fields of each article template are listed in [docs/templates.md](docs/templates.md).
 
@@ -155,6 +155,8 @@ I work in cybersecurity, and I wanted to be able to let an AI write in a shared 
 **It checks what was really written.** World Anvil often answers "success" while silently ignoring a field. After every create and update, the server reads the element back and tells the assistant which fields were stored and which were ignored. For templates whose fields I have listed from real answers (person, organization, settlement, rank, location), the article tools refuse an unknown field before anything is sent; other templates accept it with a warning. A dry run (`dry_run: true`) shows exactly what would be sent, without writing.
 
 **It limits and records its writes.** At most 60 writes reach World Anvil in any hour, all conversations together, restores and deletes included (`WA_MAX_WRITES_PER_HOUR`). Beyond that, the server refuses and says when the next write will be possible: an assistant caught in a loop cannot rewrite a whole world. Every write sent is recorded in a change journal: which tool, which element, each field before and after, and whether World Anvil stored it. Short values are kept whole; a long text keeps only its length, a fingerprint and how many characters were added and removed, never an excerpt (the full text is in the backup). If the journal cannot be written, the server refuses to write. The format is in [docs/journal.md](docs/journal.md), so the journal can be reviewed by hand or by a script.
+
+**Model articles.** To create many pages of the same kind, keep a model page in the world, for example "_template_ Family". `wa_create_article` with `model_id`, alone or in a batch, copies its structure: template, category, subscriber groups, type, tags and icon, and, only if asked with `copy_text`, text fields such as a sidebar skeleton. The content comes from the request, the new page is private and in draft whatever the model's state, the model is only read, and the dry run shows every field copied.
 
 **Batches are checked twice and confirmed.** To populate a world, `wa_batch` takes up to 25 creates and updates on one world, including "upsert" by exact title and template, so that running the same batch again updates the pages instead of duplicating them. A batch always starts with a dry run: every element is read, every operation is checked like a single write, and the assistant sees exactly what would be sent. The run needs the dry run's token, valid ten minutes, once, for that exact list; each element is checked again (refused if it changed since the dry run), backed up, written and read back, and the batch stops at the first refusal unless asked to continue. If your MCP client can ask you questions (MCP elicitation), the server asks you to approve each batch, and each delete, with a summary: the world, how many pages are created and updated, their titles; anything but a yes writes nothing. If your client cannot (Claude on claude.ai, today), the token is the only confirmation: the assistant obtains and uses it itself, so it prevents careless mistakes but is not your approval, and it stops neither a loop nor a prompt injection. Batch writes have a budget of their own, 300 per hour (`WA_MAX_BATCH_WRITES_PER_HOUR`), checked for the whole batch before its first write; they never use up, or raise, the 60 single writes per hour.
 
