@@ -35,7 +35,7 @@ Other live commands (same keys and config):
 | Command                       | What it does                                                                                                                          |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run test:live:templates` | Read-only: lists each template's fields at granularity 2 (`live-template-report.json`).                                               |
-| `npm run test:live:write`     | Creates `MCP-TEST-` elements, updates, provokes a conflict, restores, then deletes them all (`live-write-report.json`).               |
+| `npm run test:live:write`     | Learns an organization type of the test world (its checks are skipped if there is none), then creates `MCP-TEST-` elements, updates, provokes a conflict, restores, and deletes them all (`live-write-report.json`). |
 | `npm run test:live:cleanup`   | Deletes everything in the ledger, for a write run that stopped halfway. `WA_LIVE_FORGET=<id>[,<id>]` drops an element the API cannot delete from the ledger only (then delete it on the site). |
 | `npm run test:live:bbcode`    | Read-only: BBCode forms of the test world's texts and a round trip check (`live-bbcode-report.json`; its `localOnly` section may hold your words: never paste it). |
 | `npm run test:live:content`   | Creates `MCP-TEST-` articles with converted text and keeps them for a visual check, then `test:live:cleanup`. |

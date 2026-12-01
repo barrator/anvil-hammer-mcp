@@ -1,14 +1,16 @@
 /**
  * Stage B live run: safe writes in the test world only, through the harness.
- * Creates MCP-TEST- elements (recorded in the ledger), updates, provokes a
- * conflict from a second session, restores, then deletes everything it made.
+ * Learns an organization type of the test world (read-only), creates MCP-TEST-
+ * elements (recorded in the ledger), updates, provokes a conflict from a second
+ * session, restores, then deletes everything it made.
  *
  *   WA_APP_KEY_FILE=/path/app-key WA_AUTH_TOKEN_FILE=/path/auth-token npm run test:live:write
  *
  * If it stops halfway: npm run test:live:cleanup deletes everything in the ledger.
  * Writes live-write-report.json (gitignored) and prints a summary with no real data.
  */
-import { readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -38,13 +40,15 @@ type Call = (
 ) => Promise<{ isError: boolean; text: string }>;
 let alice: Call;
 let bob: Call;
+/** Alice's index folder: the types she learns go to its ids.json. */
+let aliceIndex: string;
 /** Created elements, in creation order: deleted in reverse at the end. */
 const created: { type: string; id: string }[] = [];
 const tag = `${TEST_PREFIX}${new Date().toISOString().replace(/\D/g, "").slice(0, 12)}-`;
 
 async function server(
   enableDelete: boolean,
-): Promise<{ call: Call; tools: () => Promise<string[]> }> {
+): Promise<{ call: Call; tools: () => Promise<string[]>; indexDir: string }> {
   // Alice and Bob share the backups folder; each has its own index and journal.
   const config = liveConfig(
     secrets,
@@ -65,6 +69,7 @@ async function server(
       };
     },
     tools: async () => (await c.listTools()).tools.map((t) => t.name),
+    indexDir: config.indexDir,
   };
 }
 
@@ -164,7 +169,9 @@ beforeAll(async () => {
   raw = new WorldAnvilClient(secrets, { fetch: guard.fetch });
   temp = new LiveTemp("write");
   backupDir = temp.dir("backups");
-  alice = (await server(true)).call;
+  const a = await server(true);
+  alice = a.call;
+  aliceIndex = a.indexDir;
   bob = (await server(true)).call;
 });
 
@@ -210,6 +217,7 @@ afterAll(async ({}, file) => {
 describe("live write: articles", () => {
   let orgId: string;
   let personId: string;
+  let typeName: string | undefined;
 
   it("delete is hidden with the default configuration", async () => {
     const tools = await (await server(false)).tools();
@@ -227,18 +235,49 @@ describe("live write: articles", () => {
     report.check("dry run sends nothing", !r.isError && ledger.all.length === before);
   });
 
-  it("creates an organization; a type given by name is reported as ignored", async () => {
+  it("learns an organization type of the test world, and refuses an unknown type name", async () => {
+    // Since stage F a type is given by a name the server has learned (read-only here).
+    for (let i = 0; i < 20; i++) {
+      const r = await alice("wa_describe", { learn_ids: true, world_id: testWorldId });
+      if (r.isError || /Every article that can carry a type has been read/.test(r.text)) break;
+    }
+    const file = join(aliceIndex, "ids.json");
+    const cache = existsSync(file)
+      ? (JSON.parse(readFileSync(file, "utf8")) as {
+          kinds: Record<string, Record<string, { title: string }>>;
+        })
+      : { kinds: {} };
+    typeName = Object.values(cache.kinds.OrganizationType ?? {})[0]?.title;
+    // No typed organization in the test world: the type checks are skipped, the rest runs.
+    report.quirks.organizationTypeLearned = Boolean(typeName);
+
+    const before = ledger.all.length;
+    const r = await alice("wa_create_article", {
+      world_id: testWorldId,
+      title: `${tag}Org with an unknown type`,
+      template: "organization",
+      fields: { type: "MCP-TEST no such type" },
+    });
+    report.check(
+      "unknown organization type name refused before sending",
+      r.isError && /Nothing was sent/.test(r.text) && ledger.all.length === before,
+      r.isError ? undefined : r.text.slice(0, 160),
+    );
+  });
+
+  it("creates an organization, its type given by the learned name", async () => {
     const r = await create("article", "wa_create_article", {
       world_id: testWorldId,
       title: `${tag}Org`,
       template: "organization",
-      fields: { type: "Family", motto: "MCP test motto" },
+      fields: { ...(typeName ? { type: typeName } : {}), motto: "MCP test motto" },
     });
     orgId = r.id;
-    report.check(
-      "organization type by name reported as ignored",
-      ignoredIn(r.text).includes("type"),
-    );
+    if (typeName) {
+      report.check("organization type given by name stored", storedIn(r.text).includes("type"));
+      const t = (await rawGet("article", orgId, "2")).type as Json | undefined;
+      report.check("organization type read back by its name", t?.title === typeName);
+    }
     report.check("organization motto stored", storedIn(r.text).includes("motto"));
   });
 
