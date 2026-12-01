@@ -35,7 +35,7 @@ Other live commands (same keys and config):
 | Command                       | What it does                                                                                                                          |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run test:live:templates` | Read-only: lists each template's fields at granularity 2 (`live-template-report.json`).                                               |
-| `npm run test:live:write`     | Creates `MCP-TEST-` elements, updates, provokes a conflict, restores, then deletes them all (`live-write-report.json`).               |
+| `npm run test:live:write`     | Learns an organization type of the test world (its checks are skipped if there is none), then creates `MCP-TEST-` elements, updates, provokes a conflict, restores, and deletes them all (`live-write-report.json`). |
 | `npm run test:live:cleanup`   | Deletes everything in the ledger, for a write run that stopped halfway. `WA_LIVE_FORGET=<id>[,<id>]` drops an element the API cannot delete from the ledger only (then delete it on the site). |
 | `npm run test:live:bbcode`    | Read-only: BBCode forms of the test world's texts and a round trip check (`live-bbcode-report.json`; its `localOnly` section may hold your words: never paste it). |
 | `npm run test:live:content`   | Creates `MCP-TEST-` articles with converted text and keeps them for a visual check, then `test:live:cleanup`. |
@@ -52,6 +52,8 @@ Other live commands (same keys and config):
 In write runs the harness only lets a create through when it names the test world or a parent already known to be in it, records every created element in the ledger, and only modifies or deletes ledger elements.
 
 The run prints a summary and writes a report holding only structure (field names, counts, pass/fail), never titles, content or IDs, so it can be pasted into a pull request.
+
+Each run keeps its server folders (backups of `MCP-TEST-` elements, index, journal, exports) in one temporary folder, `ahm-live-<name>-…`. It is deleted at the end when every check and every test passed. When something failed, it is kept for diagnosis and its path is printed at the end of the summary: delete it once read. Exports and search indexes, which hold the test world's content, are deleted in any case.
 
 ## Privacy scan
 

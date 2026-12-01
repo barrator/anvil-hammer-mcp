@@ -2,6 +2,20 @@
 
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `WA_CONFIRM_TIMEOUT_SECONDS`: how long the server waits for the user's answer to a confirmation (10 to 600; default 120, as before).
+
+### Changed
+
+- When a confirmation gets no answer, the refusal says that the client said it can ask the user, that it may not have shown the question, and what `WA_CONFIRM_WITH_USER=off` would do instead. Nothing is written, as before.
+- With `WA_CONFIRM_WITH_USER=off`, a batch's dry run says that confirmation by the user is turned off on this server, instead of saying the client cannot ask.
+- `docs/deployment.md` has a "Known issues" section: a confirmation question that does not appear (seen with the Claude app on a phone), what to do, and that validating without checking the box counts as a no.
+- `test:live:write` learns an organization type of the test world before using its name (it failed since 1.1, when types given by name had to be learned first).
+- Offline tests no longer leave temporary folders in `/tmp`. Live tests delete theirs at the end of a run that passed, and keep them, with the path in the summary, after a failure.
+
 ## [1.2.0] - 2026-11-30
 
 Batch writes, model articles, world export and a consistency check.

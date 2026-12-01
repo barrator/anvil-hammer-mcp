@@ -298,7 +298,7 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
           "wa_delete",
           async ({ type, id, expected_update_date, dry_run }, state, extra) => {
             // With a client that offers elicitation, the user approves each delete.
-            const confirm = userConfirmation(server, ctx, extra.requestId);
+            const confirm = userConfirmation(server, ctx, "delete", extra.requestId);
             return render(
               ctx,
               await deleteElement(ctx, state, {

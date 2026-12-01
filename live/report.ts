@@ -35,6 +35,8 @@ export class LiveReport {
   readonly checks: Check[] = [];
   readonly types: Record<string, TypeObservation> = {};
   readonly quirks: Record<string, unknown> = {};
+  /** Temporary folders kept for diagnosis because the run failed (live/temp.ts). */
+  readonly kept: string[] = [];
 
   /** IDs (test world, created elements) to mask in details, on top of any UUID. */
   private readonly hidden = new Set<string>();
@@ -60,6 +62,10 @@ export class LiveReport {
 
   check(name: string, ok: boolean, detail?: string): void {
     this.checks.push({ name, ok, ...(detail ? { detail: this.sanitize(detail) } : {}) });
+  }
+
+  keep(folder: string): void {
+    this.kept.push(folder);
   }
 
   get failed(): Check[] {
@@ -138,6 +144,7 @@ export class LiveReport {
       types: this.types,
       registry: this.registryComparison(),
       promotion: this.promotion(),
+      ...(this.kept.length ? { keptFolders: this.kept } : {}),
     };
   }
 
@@ -162,6 +169,12 @@ export class LiveReport {
       lines.push(`${name}: listed ${obs.listed}, sampled ${obs.sampled}. ${g}`);
     }
     lines.push("", "Quirks:", JSON.stringify(this.quirks, null, 2));
+    if (this.kept.length)
+      lines.push(
+        "",
+        `Temporary folders kept for diagnosis (a check or a test failed): ${this.kept.join(", ")}`,
+        "They may hold backups of MCP-TEST- elements and the run's journal: delete them once read.",
+      );
     return lines.join("\n");
   }
 }

@@ -72,7 +72,7 @@ beforeAll(async () => {
   report.hide(s.testWorldId);
 });
 
-afterAll(async () => {
+afterAll(async ({}, file) => {
   if (!s) return;
   let deleted = 0;
   for (const el of [...created].reverse()) {
@@ -94,6 +94,8 @@ afterAll(async () => {
     s.guard.refused.length === 0,
     s.guard.refused.join("; ") || undefined,
   );
+  // Temporary folders: deleted when everything passed, kept (path in the summary) otherwise.
+  s.temp.finish(report, file);
   report.write(REPORT_FILE);
   console.log(`\n${report.summary()}\n\nFull report: ${REPORT_FILE}`);
   report.assertAllPassed();

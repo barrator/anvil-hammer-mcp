@@ -60,7 +60,7 @@ function untrusted(text: string): Record<string, { items: Json[] }> {
 }
 
 async function extra(levels: Map<string, "read_only" | "blocked">, indexSecrets = true) {
-  const x = await openExtraServer(levels, { exportDir: s.exportDir, indexSecrets });
+  const x = await openExtraServer(s.temp, levels, { exportDir: s.exportDir, indexSecrets });
   extras.push(x);
   return x;
 }
@@ -70,7 +70,7 @@ beforeAll(async () => {
   report.hide(s.testWorldId);
 });
 
-afterAll(() => {
+afterAll(({}, file) => {
   if (!s) return;
   report.check(
     "harness refused no call",
@@ -80,6 +80,8 @@ afterAll(() => {
   for (const x of extras) x.close();
   // The export holds the test world's content: remove it, the exports folder itself included.
   rmSync(s.exportDir, { recursive: true, force: true });
+  // Temporary folders: deleted when everything passed, kept (path in the summary) otherwise.
+  s.temp.finish(report, file);
   report.write(REPORT_FILE);
   console.log(`\n${report.summary()}\n\nFull report: ${REPORT_FILE}`);
   report.assertAllPassed();

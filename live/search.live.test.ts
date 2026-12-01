@@ -16,19 +16,16 @@
  * counts only, never a title, a text or the made-up word.
  */
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { AccessPolicy } from "../src/config/access.js";
-import type { Config } from "../src/config/index.js";
 import { loadSecrets } from "../src/config/secrets.js";
-import { DEFAULT_MAX_RESPONSE_CHARS } from "../src/constants.js";
 import { createServer } from "../src/server.js";
 import { LiveReport } from "./report.js";
-import { type Call, type LiveSession, createdId, openLiveSession } from "./session.js";
+import { type Call, type LiveSession, createdId, liveConfig, openLiveSession } from "./session.js";
 
 const REPORT_FILE = process.env.WA_LIVE_SEARCH_REPORT ?? "live-search-report.json";
 const report = new LiveReport();
@@ -53,26 +50,13 @@ async function blockedServer(): Promise<{ call: Call; calls: () => number }> {
     calls++;
     return s.guard.fetch(input, init);
   };
-  const config: Config = {
-    secrets: loadSecrets(process.env),
-    access: new AccessPolicy(new Map([[s.testWorldId, "blocked"]])),
-    maxResponseChars: DEFAULT_MAX_RESPONSE_CHARS,
-    backupDir: mkdtempSync(join(tmpdir(), "ahm-live-search-b-")),
-    indexDir: s.indexDir,
-    backupRetentionDays: 1,
-    logDir: mkdtempSync(join(tmpdir(), "ahm-live-logs-")),
-    journalRetentionDays: 1,
-    maxWritesPerHour: 1000,
-    maxBatchWritesPerHour: 1000,
-    batchMaxOperations: 25,
-    confirmWithUser: "auto",
-    exportDir: mkdtempSync(join(tmpdir(), "ahm-live-exports-")),
-    exportRetentionDays: 1,
-    modelPrefix: "_template_",
-    indexSecrets: true,
-    indexRetentionDays: 1,
-    enableDelete: false,
-  };
+  // Its own folders inside the run's temporary folder; the index folder is the first server's.
+  const config = liveConfig(
+    loadSecrets(process.env),
+    new AccessPolicy(new Map([[s.testWorldId, "blocked"]])),
+    s.temp.unique("blocked"),
+    { indexDir: s.indexDir },
+  );
   const server = createServer(config, { clientOptions: { fetch: fetchCounted } });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "live-search-blocked", version: "0" });
@@ -92,7 +76,7 @@ beforeAll(async () => {
   report.hide(s.testWorldId, WORD);
 });
 
-afterAll(async () => {
+afterAll(async ({}, file) => {
   if (!s) return;
   if (articleId && !deleted) {
     report.hide(articleId);
@@ -111,6 +95,8 @@ afterAll(async () => {
   );
   // The index holds the test world's text: remove it from the temporary folder.
   rmSync(join(s.indexDir, "search"), { recursive: true, force: true });
+  // Temporary folders: deleted when everything passed, kept (path in the summary) otherwise.
+  s.temp.finish(report, file);
   report.write(REPORT_FILE);
   console.log(`\n${report.summary()}\n\nFull report: ${REPORT_FILE}`);
   report.assertAllPassed();

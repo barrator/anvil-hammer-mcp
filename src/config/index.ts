@@ -14,6 +14,7 @@ import { DEFAULT_JOURNAL_RETENTION_DAYS } from "../write/journal.js";
 import { DEFAULT_INDEX_RETENTION_DAYS } from "../search/index.js";
 import { DEFAULT_EXPORT_RETENTION_DAYS } from "../export/index.js";
 import { DEFAULT_MODEL_PREFIX } from "../check/index.js";
+import { DEFAULT_CONFIRM_TIMEOUT_SECONDS } from "../tools/confirm.js";
 
 export interface Config {
   secrets: Secrets;
@@ -44,6 +45,8 @@ export interface Config {
   batchMaxOperations: number;
   /** auto: ask the user through elicitation before a batch or a delete when the client offers it; off: never. */
   confirmWithUser: "auto" | "off";
+  /** How long the user has to answer a confirmation, in seconds (WA_CONFIRM_TIMEOUT_SECONDS). */
+  confirmTimeoutSeconds: number;
   /** Expose wa_delete. Off by default. */
   enableDelete: boolean;
   /** Tools to expose (WA_TOOLS); undefined: every tool ("full", the default). */
@@ -188,6 +191,13 @@ export function loadConfig(env: Env = process.env, o: { filesOnly?: boolean } = 
       100,
     ),
     confirmWithUser: confirmVar(env),
+    confirmTimeoutSeconds: intVar(
+      env,
+      "WA_CONFIRM_TIMEOUT_SECONDS",
+      10,
+      DEFAULT_CONFIRM_TIMEOUT_SECONDS,
+      600,
+    ),
     enableDelete: boolVar(env, "WA_ENABLE_DELETE"),
     tools: parseTools(env.WA_TOOLS, boolVar(env, "WA_ENABLE_DELETE")),
   };

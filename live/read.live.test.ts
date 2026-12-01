@@ -5,21 +5,18 @@
  *
  * Writes live-test-report.json (gitignored) and prints a summary with no real data.
  */
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Json, WorldAnvilClient } from "../src/api/client.js";
 import { AccessPolicy } from "../src/config/access.js";
-import type { Config } from "../src/config/index.js";
 import { loadSecrets, type Secrets } from "../src/config/secrets.js";
-import { DEFAULT_MAX_RESPONSE_CHARS } from "../src/constants.js";
 import { REGISTRY } from "../src/registry/index.js";
 import { createServer } from "../src/server.js";
 import { Ledger, UNKNOWN_ROUTE_PROBE, createGuardedFetch, loadLiveConfig } from "./harness.js";
 import { LiveReport } from "./report.js";
+import { liveConfig } from "./session.js";
+import { LiveTemp } from "./temp.js";
 
 const REPORT_FILE = process.env.WA_LIVE_REPORT ?? "live-test-report.json";
 const SAMPLES_PER_TYPE = 2;
@@ -27,6 +24,7 @@ const TYPES = ["article", "category", "secret", "subscribergroup", "timeline", "
 
 const report = new LiveReport();
 let secrets: Secrets;
+let temp: LiveTemp;
 let testWorldId: string;
 let guard: ReturnType<typeof createGuardedFetch>;
 let client: WorldAnvilClient;
@@ -39,27 +37,7 @@ function requireKeyFiles() {
 }
 
 async function mcp(access: AccessPolicy) {
-  const config: Config = {
-    secrets,
-    access,
-    maxResponseChars: DEFAULT_MAX_RESPONSE_CHARS,
-    backupDir: mkdtempSync(join(tmpdir(), "ahm-live-read-")),
-    indexDir: mkdtempSync(join(tmpdir(), "ahm-live-index-")),
-    backupRetentionDays: 1,
-    logDir: mkdtempSync(join(tmpdir(), "ahm-live-logs-")),
-    journalRetentionDays: 1,
-    // Live runs are bounded by the harness and some send more than 60 writes; the cap is tested offline.
-    maxWritesPerHour: 1000,
-    maxBatchWritesPerHour: 1000,
-    batchMaxOperations: 25,
-    confirmWithUser: "auto",
-    exportDir: mkdtempSync(join(tmpdir(), "ahm-live-exports-")),
-    exportRetentionDays: 1,
-    modelPrefix: "_template_",
-    indexSecrets: true,
-    indexRetentionDays: 1,
-    enableDelete: false,
-  };
+  const config = liveConfig(secrets, access, temp.unique("server"));
   const server = createServer(config, { clientOptions: { fetch: guard.fetch } });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const c = new Client({ name: "live-test", version: "0" });
@@ -88,9 +66,10 @@ beforeAll(() => {
     readOnly: true,
   });
   client = new WorldAnvilClient(secrets, { fetch: guard.fetch });
+  temp = new LiveTemp("read");
 });
 
-afterAll(() => {
+afterAll(({}, file) => {
   if (!guard) return; // setup failed: the error above says why
   report.hide(testWorldId, ...Object.values(sampleIds).flat());
   report.check(
@@ -98,6 +77,7 @@ afterAll(() => {
     guard.refused.length === 0,
     guard.refused.join("; ") || undefined,
   );
+  temp.finish(report, file);
   report.write(REPORT_FILE);
   console.log(`\n${report.summary()}\n\nFull report: ${REPORT_FILE}`);
   report.assertAllPassed();

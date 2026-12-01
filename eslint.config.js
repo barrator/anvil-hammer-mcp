@@ -19,7 +19,11 @@ export default tseslint.config(
   },
   {
     files: ["live/**/*.ts"],
-    rules: { "no-console": "off" },
+    rules: {
+      "no-console": "off",
+      // Vitest wants an object pattern first in a hook that reads its second argument: afterAll(({}, file) => …).
+      "no-empty-pattern": ["error", { allowObjectPatternsAsParameters: true }],
+    },
   },
   {
     // Maintenance scripts run by hand or in CI with Node.js (not part of the package).
