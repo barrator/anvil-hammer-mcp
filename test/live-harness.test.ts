@@ -380,3 +380,96 @@ describe("live temporary folders", () => {
     expect(anyFailed(undefined)).toBe(false);
   });
 });
+
+describe("live-test harness guard, probe world (stage H)", () => {
+  const PROBE_WORLD = "world-probe-fake-0003";
+  function probeSetup(readOnly = true, probeWorldId: string | null = PROBE_WORLD) {
+    const sent: string[] = [];
+    const inner = (async (input: string | URL) => {
+      const u = new URL(String(input));
+      sent.push(u.pathname + u.search);
+      const id = u.searchParams.get("id");
+      if (u.pathname.endsWith("/world/articles"))
+        return new Response(
+          JSON.stringify({
+            success: true,
+            entities: [
+              { id: id === PROBE_WORLD ? "article-in-probe-0001" : "article-in-test-0001" },
+            ],
+          }),
+        );
+      if (u.pathname.endsWith("/world/maps"))
+        return new Response(
+          JSON.stringify({ success: true, entities: [{ id: "map-in-probe-0001" }] }),
+        );
+      return new Response("{}");
+    }) as typeof fetch;
+    const ledger = { has: () => false, record: () => undefined };
+    return {
+      ...createGuardedFetch(inner, {
+        testWorldId: TEST_WORLD,
+        ledger,
+        readOnly,
+        ...(probeWorldId === null ? {} : { probeWorldId }),
+      }),
+      sent,
+    };
+  }
+
+  it("lets a read-only run read the probe world like the test world, and keeps its elements apart", async () => {
+    const g = probeSetup();
+    await g.fetch(`${B}/world?id=${PROBE_WORLD}&granularity=2`);
+    await g.fetch(`${B}/world/articles?id=${PROBE_WORLD}`, { method: "POST", body: "{}" });
+    await g.fetch(`${B}/article?id=article-in-probe-0001&granularity=2`);
+    await g.fetch(`${B}/world/maps?id=${PROBE_WORLD}`, { method: "POST", body: "{}" });
+    await g.fetch(`${B}/map/layers?id=map-in-probe-0001`, { method: "POST", body: "{}" });
+    await g.fetch(`${B}/world/articles?id=${TEST_WORLD}`, { method: "POST", body: "{}" });
+    expect(g.sent).toHaveLength(6);
+    expect(g.probeIds().sort()).toEqual(["article-in-probe-0001", "map-in-probe-0001"]);
+    expect(g.discoveredIds()).toEqual(["article-in-test-0001"]);
+    // Still read-only: no write reaches the probe world (or anything else).
+    for (const [url, method] of [
+      [`${B}/article?id=article-in-probe-0001`, "PATCH"],
+      [`${B}/article?id=article-in-probe-0001`, "DELETE"],
+      [`${B}/article`, "PUT"],
+    ] as const)
+      await expect(
+        g.fetch(url, {
+          method,
+          body: JSON.stringify({ title: "MCP-TEST-x", world: { id: PROBE_WORLD } }),
+        }),
+      ).rejects.toThrow(HarnessError);
+    expect(g.sent).toHaveLength(6);
+  });
+
+  it("cannot be given to a run that can write, nor be the test world", () => {
+    expect(() => probeSetup(false)).toThrow(
+      /probe world can only be read by a run that cannot write/,
+    );
+    expect(() => probeSetup(true, TEST_WORLD)).toThrow(/must differ from the test world/);
+  });
+
+  it("refuses the probe world when no probe world is configured", async () => {
+    const g = probeSetup(true, null);
+    await expect(g.fetch(`${B}/world?id=${PROBE_WORLD}&granularity=0`)).rejects.toThrow(
+      /other than the test world/,
+    );
+    await expect(
+      g.fetch(`${B}/world/articles?id=${PROBE_WORLD}`, { method: "POST", body: "{}" }),
+    ).rejects.toThrow(/other than the test world/);
+    expect(g.sent).toHaveLength(0);
+  });
+
+  it("reads probeWorldId from the live config, distinct from the test world", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ahm-live-probe-"));
+    const p = join(dir, "c.json");
+    writeFileSync(p, JSON.stringify({ testWorldId: TEST_WORLD, probeWorldId: ` ${PROBE_WORLD} ` }));
+    expect(loadLiveConfig(p)).toMatchObject({ testWorldId: TEST_WORLD, probeWorldId: PROBE_WORLD });
+    writeFileSync(p, JSON.stringify({ testWorldId: TEST_WORLD }));
+    expect(loadLiveConfig(p).probeWorldId).toBeUndefined();
+    writeFileSync(p, JSON.stringify({ testWorldId: TEST_WORLD, probeWorldId: TEST_WORLD }));
+    expect(() => loadLiveConfig(p)).toThrow(/must differ from "testWorldId"/);
+    writeFileSync(p, JSON.stringify({ testWorldId: TEST_WORLD, probeWorldId: 7 }));
+    expect(() => loadLiveConfig(p)).toThrow(/"probeWorldId" must be a non-empty string/);
+  });
+});

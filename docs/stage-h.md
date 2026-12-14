@@ -30,8 +30,8 @@ Goal: learn from **everything** the probe world holds, read-only, so that the re
   - the kind of each filled value: short text, BBCode, number, boolean, date, link, list of links;
   - for links, what they point to: an article template, an internal type (`…Type`), an image;
   - fields that are in no registered template, and templates the registry does not know.
-- **Editor labels**: in articles whose title starts with `_discovery`, each field filled with a short value holds the editor's label for that field (the discovery convention). The report lists them per template and field. No other value is ever recorded.
-- **Coverage probe** (`test:live:coverage`): also on the probe world, every element type and the children of what it finds, field names and kinds only.
+- **Editor labels**: in articles whose title starts with `_discovery`, each field holds the editor's label for that field (the discovery convention). The report keeps it as plain text of at most 60 characters, from template fields and generic BBCode fields only, never a link, an ID or a title. No other value is ever recorded.
+- **Coverage probe** (`test:live:coverage`): also on the probe world, every element type (up to 50 elements per type there) and the children of what it finds, field names and kinds only.
 - Reports hold names, kinds, counts and the labels above; never titles, IDs or other content. Their `promotion` section is what `observed.ts` may take.
 
 ## 3. The registry from the reports
