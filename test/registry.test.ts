@@ -345,20 +345,25 @@ describe("registry", () => {
   it("marks every probed template field verified, with kinds confirmed only where a value was seen", () => {
     const templates = REGISTRY.article!.templates!;
     const probe = LIVE_OBSERVED.article!.templates!;
-    // Fields seen only on read (inverse relations): unverified, read-only, outside the probe list.
+    // Fields outside the probe list are inverse relations seen on hand-made articles: read-only.
     const readOnly = (d: { writable?: false; writeRefusal?: string }) =>
       d.writable === false && d.writeRefusal !== undefined;
-    for (const name of ["person", "organization", "settlement", "rank", "location"]) {
+    const probedNames = Object.keys(templates).filter((n) => templates[n]!.probed);
+    expect(probedNames.sort()).toEqual(Object.keys(probe).sort());
+    expect(probedNames).toHaveLength(24);
+    for (const name of probedNames) {
       const t = templates[name]!;
-      expect(t.probed, name).toBe(true);
-      const probed = Object.entries(t.fields).filter(([, d]) => !readOnly(d));
-      expect(probed.map(([k]) => k).sort(), name).toEqual([...probe[name]!.fields].sort());
-      for (const [f, d] of probed) {
+      for (const f of probe[name]!.fields) expect(t.fields, `${name}.${f}`).toHaveProperty(f);
+      for (const [f, d] of Object.entries(t.fields)) {
+        if (!probe[name]!.fields.includes(f)) {
+          expect(readOnly(d), `${name}.${f}`).toBe(true);
+          continue;
+        }
         expect(d.status, `${name}.${f}`).toBe("verified");
         expect(d.kindConfirmed, `${name}.${f}`).toBe(f in probe[name]!.kinds ? true : false);
       }
     }
-    expect(Object.keys(templates.person!.fields)).toHaveLength(123);
+    expect(Object.keys(templates.person!.fields)).toHaveLength(133);
     expect(templates.person!.fields.organization).toMatchObject({
       kind: "ref",
       refType: "article",
@@ -370,29 +375,48 @@ describe("registry", () => {
       kindConfirmed: true,
     });
     expect(templates.organization!.fields.type).toMatchObject({ refType: "internal" });
-    // Location (E1 types run): settlement's fields without children; history stays generic.
-    expect(Object.keys(templates.location!.fields).sort()).toEqual(
-      Object.keys(templates.settlement!.fields)
-        .filter((k) => !["children", "claimedCapitals", "includedOrganizations"].includes(k))
+    // Location (E1 types run, then the 2026-12-14 probe): settlement's own fields
+    // without children, plus the inverse lists each one was seen with.
+    const own = (t: string) =>
+      Object.entries(templates[t]!.fields)
+        .filter(([, d]) => d.writable !== false)
+        .map(([k]) => k);
+    expect(own("location").sort()).toEqual(
+      own("settlement")
+        .filter((k) => k !== "children")
         .sort(),
     );
     expect(templates.location!.fields).not.toHaveProperty("history");
-    // Inverse relations seen on hand-made articles: unverified, read-only, refused with the reason.
+    // Inverse relations seen on hand-made articles: read-only, refused with the reason.
     for (const [t, f] of [
       ["organization", "familymembers"],
       ["settlement", "claimedCapitals"],
       ["settlement", "includedOrganizations"],
+      ["location", "includedOrganizations"],
     ] as const)
       expect(templates[t]!.fields[f], `${t}.${f}`).toMatchObject({
         kind: "refs",
-        status: "unverified",
         writable: false,
         writeRefusal: expect.stringMatching(
           /computed by World Anvil from the links of other articles/,
         ),
       });
-    for (const f of ["claimedCapitals", "includedOrganizations"])
-      expect(templates.location!.fields, f).not.toHaveProperty(f);
+    expect(templates.location!.fields).not.toHaveProperty("claimedCapitals");
+    // Kinds corrected by real values (2026-12-14 probe).
+    for (const [t, f] of [
+      ["person", "birthplace"],
+      ["person", "residence"],
+      ["organization", "currency"],
+      ["organization", "territory"],
+      ["rank", "equatesTo"],
+    ] as const)
+      expect(templates[t]!.fields[f], `${t}.${f}`).toMatchObject({ kind: "string", bbcode: true });
+    expect(templates.organization!.fields.formation).toMatchObject({
+      kind: "ref",
+      refType: "article",
+    });
+    expect(templates.rank!.fields.type).toMatchObject({ kind: "string", kindConfirmed: true });
+    expect(templates.item!.fields.type).toMatchObject({ refType: "internal", kindConfirmed: true });
     expect(templates.location!.fields.type).toMatchObject({ refType: "internal" });
   });
 

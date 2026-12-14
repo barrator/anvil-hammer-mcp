@@ -94,7 +94,7 @@ function world(): Record<string, El[]> {
         category: ref("category-chk-priv"),
       }),
       art("article-chk-person-1", "Invented Alice", "person", {
-        family: ref("article-chk-org-1"),
+        familyorganization: ref("article-chk-org-1"),
         sidebarcontent: "[p][/p]",
         content: "[p]@[Moved](Article:article-chk-moved) @[Unread](Article:article-chk-failed)[/p]",
       }),
@@ -111,7 +111,9 @@ function world(): Record<string, El[]> {
         type: { id: "ltype-fake-0001", title: "Invented Kind", entityClass: "LocationType" },
       }),
       art("article-chk-dup-1", "Invented Twin", "article"),
-      art("article-chk-dup-2", " invented  TWIN ", "person", { family: ref("article-chk-org-1") }),
+      art("article-chk-dup-2", " invented  TWIN ", "person", {
+        familyorganization: ref("article-chk-org-1"),
+      }),
       art("article-chk-placeholder", "Invented Placeholder", "article", { category: { id: -1 } }),
     ],
     secret: [

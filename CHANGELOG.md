@@ -8,8 +8,14 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 - `WA_CONFIRM_TIMEOUT_SECONDS`: how long the server waits for the user's answer to a confirmation (10 to 600; default 120, as before).
 
+- 19 article templates are now known field by field, like the first five: landmark, condition, militaryconflict, ethnicity, document, item, language, material, formation, myth, law, plot, profession, prose, species, spell, technology, ritual and vehicle. Unknown fields are refused for them. Their fields were listed by the template probe from real responses (World Anvil returns every field of a template, empty ones as null).
+- Organization, rank and person: new lists of links (`neighbors`, `predecessors`, `successors`, `founders`, `languages`, `ethnicities`, `deities`, `otherpeople`, `relatedSpecies`; `currentHolders`, `pastHolders`, `relatedorganizations`, `relatedlocations`). Lists that look computed from other articles' links, date objects and `type` fields seen only empty are read-only, and a write that gives them is refused with the reason.
+- The template probe (`test:live:templates`) can also read the worlds listed in `probeWorldIds` in the local live config, read-only.
+
 ### Changed
 
+- Field kinds corrected from real values: `person.birthplace`, `deathplace`, `deity`, `family`, `religion`, `residence`, `organization.currency`, `religion`, `territory` and `rank.equatesTo` are text, not links; `organization.formation` is a link; `rank.type` is text, not an internal ID (so `learn_ids` no longer reads ranks), and `item.type` is an internal ID.
+- `wa_check`: `person_unattached` no longer counts `family`, which is text.
 - When a confirmation gets no answer, the refusal says that the client said it can ask the user, that it may not have shown the question, and what `WA_CONFIRM_WITH_USER=off` would do instead. Nothing is written, as before.
 - With `WA_CONFIRM_WITH_USER=off`, a batch's dry run says that confirmation by the user is turned off on this server, instead of saying the client cannot ask.
 - `docs/deployment.md` has a "Known issues" section: a confirmation question that does not appear (seen with the Claude app on a phone), what to do, and that validating without checking the box counts as a no.

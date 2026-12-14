@@ -113,7 +113,7 @@ describe("field validation", () => {
     const r = await call("wa_create_article", {
       world_id: EDIT_WORLD,
       title: "Place",
-      template: "species",
+      template: "report",
       fields: { lifespan: "long" },
     });
     expect(r.isError, r.text).toBe(false);

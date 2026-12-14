@@ -194,7 +194,7 @@ export function registerReadTools(server: McpServer, ctx: ToolContext) {
           "them. With a type: its fields (required on create, BBCode, hidden, verified or not) and known quirks. " +
           "With type 'article' and a template: the template's specific fields. " +
           "Without a type it also lists the internal IDs this server has learned (organization and location types…), " +
-          "which writes accept by name. learn_ids: true reads organization, location, settlement and rank articles " +
+          "which writes accept by name. learn_ids: true reads organization, location, settlement and item articles " +
           `of the worlds you can read (or of world_id) to learn more, about ${LEARN_BUDGET} per call; call again to continue.`,
         inputSchema: {
           type: z.enum(TYPE_NAMES).optional(),

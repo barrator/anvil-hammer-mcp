@@ -47,8 +47,7 @@ export const CHECK_DESCRIPTIONS: Record<CheckKind, string> = {
   no_category: "articles without a category",
   public_model: "model articles that are public",
   no_type: "organizations, locations and settlements without a type",
-  person_unattached:
-    "persons with none of family, familyorganization, organization and organizations",
+  person_unattached: "persons with none of familyorganization, organization and organizations",
   one_way:
     "organizations that list (people, leader, familyleader) or mention a person whose page neither links to them nor mentions them",
   public_in_private_category: "public articles or categories in a private category",
@@ -59,7 +58,7 @@ export const CHECK_DESCRIPTIONS: Record<CheckKind, string> = {
 
 /** Templates whose articles need a type (an internal ID). */
 const TYPED_TEMPLATES = new Set(["organization", "location", "settlement"]);
-const PERSON_LINKS = ["family", "familyorganization", "organization", "organizations"];
+const PERSON_LINKS = ["familyorganization", "organization", "organizations"];
 const MEMBER_FIELDS = ["people", "leader", "familyleader"];
 const FILE = /^([A-Za-z0-9_-]{1,100})\.json$/;
 
