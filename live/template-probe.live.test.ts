@@ -1,7 +1,8 @@
 /**
  * Template probe (stage B, step 0): read-only. Reads every article of the test
- * world at granularity 2 and records, per template, the field names it returns
- * beyond the generic article fields. No values are recorded.
+ * world, and of the worlds listed in the live config's optional "probeWorldIds",
+ * at granularity 2 and records, per template, the field names it returns beyond
+ * the generic article fields. No values, titles or world ids are recorded.
  *
  *   WA_APP_KEY_FILE=/path/app-key WA_AUTH_TOKEN_FILE=/path/auth-token npm run test:live:templates
  *
@@ -16,12 +17,12 @@ import { Ledger, createGuardedFetch, loadLiveConfig } from "./harness.js";
 import { analyzeTemplates } from "./template-analysis.js";
 
 const REPORT_FILE = process.env.WA_LIVE_TEMPLATE_REPORT ?? "live-template-report.json";
-/** Safety cap: at 750 ms per call, 200 articles take about 2.5 minutes. */
+/** Safety cap per world: at 750 ms per call, 200 articles take about 2.5 minutes. */
 const MAX_ARTICLES = 200;
 
 let client: WorldAnvilClient;
 let guard: ReturnType<typeof createGuardedFetch>;
-let testWorldId: string;
+let worldIds: string[];
 
 beforeAll(() => {
   for (const v of ["WA_APP_KEY_FILE", "WA_AUTH_TOKEN_FILE"]) {
@@ -29,33 +30,40 @@ beforeAll(() => {
   }
   const secrets = loadSecrets(process.env);
   const live = loadLiveConfig();
-  testWorldId = live.testWorldId;
+  worldIds = [live.testWorldId, ...live.probeWorldIds];
   guard = createGuardedFetch(fetch, {
-    testWorldId,
+    testWorldId: live.testWorldId,
     ledger: new Ledger(live.ledgerFile),
     readOnly: true,
+    probeWorldIds: live.probeWorldIds,
   });
   client = new WorldAnvilClient(secrets, { fetch: guard.fetch });
 });
 
 describe("template probe", () => {
   it("records template-specific fields at granularity 2", async () => {
-    const { items } = await client.listAll("world/articles", testWorldId);
-    const ids = items
-      .map((a) => a.id)
-      .filter((id): id is string => typeof id === "string")
-      .slice(0, MAX_ARTICLES);
-
     const bodies: Json[] = [];
-    for (const id of ids)
-      bodies.push(await client.request<Json>("GET", "article", { id, granularity: "2" }));
+    /** Per world, in config order (test world first): counts only, never the id. */
+    const worlds: { listed: number; read: number; capped: boolean }[] = [];
+    for (const worldId of worldIds) {
+      const { items } = await client.listAll("world/articles", worldId);
+      const ids = items
+        .map((a) => a.id)
+        .filter((id): id is string => typeof id === "string")
+        .slice(0, MAX_ARTICLES);
+      for (const id of ids)
+        bodies.push(await client.request<Json>("GET", "article", { id, granularity: "2" }));
+      worlds.push({ listed: items.length, read: ids.length, capped: items.length > MAX_ARTICLES });
+    }
+    const listed = worlds.reduce((n, w) => n + w.listed, 0);
 
     const analysis = analyzeTemplates(bodies, Object.keys(REGISTRY.article!.fields));
     const report = {
       generatedAt: new Date().toISOString(),
-      articlesListed: items.length,
+      articlesListed: listed,
       articlesRead: bodies.length,
-      capped: items.length > MAX_ARTICLES,
+      capped: worlds.some((w) => w.capped),
+      worlds,
       harnessRefused: guard.refused.length,
       ...analysis,
     };
@@ -63,7 +71,7 @@ describe("template probe", () => {
 
     const lines = [
       "Template probe — structure only, no real data",
-      `articles listed ${items.length}, read ${bodies.length}${report.capped ? " (capped)" : ""}; generic basis: ${analysis.genericBasis}; harness refused ${guard.refused.length}`,
+      `worlds ${worlds.length}; articles listed ${listed}, read ${bodies.length}${report.capped ? " (capped)" : ""}; generic basis: ${analysis.genericBasis}; harness refused ${guard.refused.length}`,
       "",
     ];
     for (const [t, info] of Object.entries(analysis.templates)) {

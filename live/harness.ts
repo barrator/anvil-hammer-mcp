@@ -24,6 +24,8 @@ export const DEFAULT_LEDGER = "live-test.ledger.json";
 export interface LiveConfig {
   testWorldId: string;
   ledgerFile: string;
+  /** Other worlds the template probe may read (never write). Empty when not set. */
+  probeWorldIds: string[];
 }
 
 export class HarnessError extends Error {
@@ -46,15 +48,27 @@ export function loadLiveConfig(
     throw new HarnessError(`Live-test config ${p} is not valid JSON.`);
   }
   const c = raw as Record<string, unknown>;
-  const allowed = new Set(["testWorldId", "ledgerFile"]);
+  const allowed = new Set(["testWorldId", "ledgerFile", "probeWorldIds"]);
   for (const k of Object.keys(c))
     if (!allowed.has(k)) throw new HarnessError(`Unknown key "${k}" in ${p}.`);
   if (typeof c.testWorldId !== "string" || !c.testWorldId.trim()) {
     throw new HarnessError(`${p} must set "testWorldId" to a non-empty string.`);
   }
+  const testWorldId = c.testWorldId.trim();
   const ledgerFile =
     typeof c.ledgerFile === "string" && c.ledgerFile ? c.ledgerFile : DEFAULT_LEDGER;
-  return { testWorldId: c.testWorldId.trim(), ledgerFile: resolve(ledgerFile) };
+  const probe = c.probeWorldIds ?? [];
+  if (
+    !Array.isArray(probe) ||
+    !probe.every((w): w is string => typeof w === "string" && w.trim() !== "")
+  ) {
+    throw new HarnessError(`${p}: "probeWorldIds" must be a list of world ids.`);
+  }
+  const probeWorldIds = [...new Set(probe.map((w) => w.trim()))];
+  if (probeWorldIds.includes(testWorldId)) {
+    throw new HarnessError(`${p}: "probeWorldIds" must not contain the test world.`);
+  }
+  return { testWorldId, ledgerFile: resolve(ledgerFile), probeWorldIds };
 }
 
 export interface LedgerEntry {
@@ -145,6 +159,11 @@ export interface GuardOptions {
   ledger: Pick<Ledger, "has"> & Partial<Pick<Ledger, "record" | "remove">>;
   /** Read-only runs refuse every write outright. */
   readOnly: boolean;
+  /**
+   * Other worlds a read-only run may read: the world itself, its world lists and
+   * the elements those lists return. Nothing else; never in a run that can write.
+   */
+  probeWorldIds?: readonly string[];
 }
 
 /** Ids referenced in a request body: {id} values and [{id}] lists, at the top level. */
@@ -178,6 +197,13 @@ export function createGuardedFetch(inner: typeof fetch, opts: GuardOptions) {
   /** The token owner's account and shared elements: readable, never a create's proof, never written. */
   const account = new Map<string, Set<string>>();
   let ownUserId: string | undefined;
+  /** Elements listed in a probe world: readable only, never a create's proof, never written. */
+  const probed = new Map<string, Set<string>>();
+  const probeWorlds = new Set(opts.probeWorldIds ?? []);
+  if (probeWorlds.size && !opts.readOnly)
+    throw new HarnessError("Probe worlds are allowed only in read-only live tests.");
+  if (probeWorlds.has(opts.testWorldId))
+    throw new HarnessError("A probe world cannot be the test world.");
   const refused: string[] = [];
 
   const add = (into: Map<string, Set<string>>, id: string, type: string) => {
@@ -204,6 +230,7 @@ export function createGuardedFetch(inner: typeof fetch, opts: GuardOptions) {
     const method = (init.method ?? "GET").toUpperCase();
     const id = url.searchParams.get("id") ?? undefined;
     const isTestWorld = id === opts.testWorldId;
+    const isProbeWorld = id !== undefined && probeWorlds.has(id);
 
     /** Where ids returned by this call go, and as which type. */
     let collect: { into: Map<string, Set<string>>; type: string } | undefined;
@@ -218,12 +245,12 @@ export function createGuardedFetch(inner: typeof fetch, opts: GuardOptions) {
     } else if (method === "POST" && path === "user/worlds") {
       // The owner's world list; tests only check whether the test world is in it.
     } else if (method === "GET" && path === "world") {
-      if (!isTestWorld) refuse("reading a world other than the test world");
+      if (!isTestWorld && !isProbeWorld) refuse("reading a world other than the test world");
     } else if (method === "GET" && path === "user") {
       if (!id || id !== ownUserId) refuse("reading a user other than the token's own user");
     } else if (method === "POST" && WORLD_LISTS.test(path)) {
-      if (!isTestWorld) refuse("listing a world other than the test world");
-      collect = { into: discovered, type: route?.type ?? "*" };
+      if (!isTestWorld && !isProbeWorld) refuse("listing a world other than the test world");
+      collect = { into: isProbeWorld ? probed : discovered, type: route?.type ?? "*" };
     } else if (method === "POST" && SHARED_LISTS.has(path)) {
       if (id !== undefined) refuse("a shared list takes no parent");
       collect = { into: account, type: route!.type };
@@ -244,7 +271,7 @@ export function createGuardedFetch(inner: typeof fetch, opts: GuardOptions) {
         collect = { into: account, type: route.type };
       }
     } else if (method === "GET") {
-      if (!id || !(inWorld(id, path) || seenAs(account, id, path))) {
+      if (!id || !(inWorld(id, path) || seenAs(account, id, path) || seenAs(probed, id, path))) {
         refuse("reading an element not discovered in the test world");
       }
     } else if (method === "PUT" || method === "PATCH" || method === "DELETE") {

@@ -74,6 +74,67 @@ describe("live-test harness guard", () => {
   });
 });
 
+describe("live-test harness guard, probe worlds", () => {
+  const PROBE = "world-probe-fake-0003";
+  function probeSetup(readOnly = true) {
+    const sent: string[] = [];
+    const inner = (async (input: string | URL) => {
+      const u = new URL(String(input));
+      sent.push(u.pathname + u.search);
+      if (u.pathname.endsWith("/world/articles")) {
+        const id =
+          u.searchParams.get("id") === PROBE ? "article-in-probe-0001" : "article-in-test-0001";
+        return new Response(JSON.stringify({ success: true, entities: [{ id }] }));
+      }
+      return new Response("{}");
+    }) as typeof fetch;
+    const ledger = { has: () => false };
+    const g = createGuardedFetch(inner, {
+      testWorldId: TEST_WORLD,
+      ledger,
+      readOnly,
+      probeWorldIds: [PROBE],
+    });
+    return { ...g, sent };
+  }
+
+  it("reads a probe world, its articles list and the articles it returns", async () => {
+    const g = probeSetup();
+    await g.fetch(`${B}/world?id=${PROBE}&granularity=0`);
+    await g.fetch(`${B}/world/articles?id=${PROBE}`, { method: "POST", body: "{}" });
+    await g.fetch(`${B}/article?id=article-in-probe-0001&granularity=2`);
+    expect(g.sent).toHaveLength(3);
+    expect(g.discoveredIds()).not.toContain("article-in-probe-0001");
+  });
+
+  it("refuses every write in a probe world, and an element it did not list", async () => {
+    const g = probeSetup();
+    await g.fetch(`${B}/world/articles?id=${PROBE}`, { method: "POST", body: "{}" });
+    for (const [url, method] of [
+      [`${B}/article?id=article-in-probe-0001`, "PATCH"],
+      [`${B}/article?id=article-in-probe-0001`, "DELETE"],
+      [`${B}/world?id=${PROBE}`, "PATCH"],
+      [`${B}/article`, "PUT"],
+      [`${B}/secret?id=secret-unknown-0001&granularity=2`, "GET"],
+    ] as const) {
+      await expect(g.fetch(url, { method, body: "{}" })).rejects.toThrow(HarnessError);
+    }
+    expect(g.sent).toHaveLength(1);
+  });
+
+  it("is refused outright in a run that can write, and cannot be the test world", () => {
+    expect(() => probeSetup(false)).toThrow(/read-only/);
+    expect(() =>
+      createGuardedFetch(fetch, {
+        testWorldId: TEST_WORLD,
+        ledger: { has: () => false },
+        readOnly: true,
+        probeWorldIds: [TEST_WORLD],
+      }),
+    ).toThrow(/test world/);
+  });
+});
+
 describe("live-test config and ledger", () => {
   const dir = mkdtempSync(join(tmpdir(), "ahm-live-"));
 
@@ -86,6 +147,24 @@ describe("live-test config and ledger", () => {
     writeFileSync(p, JSON.stringify({ testWorldId: "x", extraWorld: "y" }));
     expect(() => loadLiveConfig(p)).toThrow(/Unknown key/);
     expect(() => loadLiveConfig(join(dir, "missing.json"))).toThrow(/not found/);
+  });
+
+  it("reads optional probe worlds, which must be ids and not the test world", () => {
+    const p = join(dir, "b.json");
+    writeFileSync(p, JSON.stringify({ testWorldId: "world-test-fake-0001" }));
+    expect(loadLiveConfig(p).probeWorldIds).toEqual([]);
+    writeFileSync(
+      p,
+      JSON.stringify({
+        testWorldId: "world-test-fake-0001",
+        probeWorldIds: ["world-probe-fake-0003"],
+      }),
+    );
+    expect(loadLiveConfig(p).probeWorldIds).toEqual(["world-probe-fake-0003"]);
+    writeFileSync(p, JSON.stringify({ testWorldId: "w1", probeWorldIds: "world-probe-fake-0003" }));
+    expect(() => loadLiveConfig(p)).toThrow(/list of world ids/);
+    writeFileSync(p, JSON.stringify({ testWorldId: "w1", probeWorldIds: ["w1"] }));
+    expect(() => loadLiveConfig(p)).toThrow(/must not contain the test world/);
   });
 
   it("only records MCP-TEST- elements", () => {
