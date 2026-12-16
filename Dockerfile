@@ -16,7 +16,7 @@ RUN mkdir -p /out/data/config/oauth /out/data/backups /out/data/index /out/data/
  && chmod -R 0700 /out/data
 
 # --- Runtime: distroless Node.js, non-root user 65532 ---
-FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:a84242e747fbb5aaaa0180c273b6f7130ca34b3300082192ef58eea96089eb3c
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:077050cf9333a4f9e51239fa2d51edb4cb1d31047eb23bfc428a2b33218ddb98
 WORKDIR /app
 COPY --from=build /src/package.json ./package.json
 COPY --from=build /src/node_modules ./node_modules
