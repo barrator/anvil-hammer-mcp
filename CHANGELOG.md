@@ -4,12 +4,22 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-16
+
+A better map of World Anvil's article templates, learned from a world that holds one article per template.
+
 ### Added
 
+- 13 more article templates are known field by field: condition, document, ethnicity, item, landmark, language, law, material, military conflict, myth, plot, profession and prose (18 in all). Their text fields are converted from Markdown, their links are checked, and unknown fields are refused, as for the first five.
+- The editor's label of each field, where it was seen (e.g. `birthplace` is "Place of Birth"): shown by `wa_describe` and in `docs/templates.md`.
+- Lists of links that templates return (`person.families`, `organization.founders`, `rank.currentHolders`, a location's `ranks`…), and world and subscriber group fields seen in real responses: readable, read-only until a live write confirms that World Anvil stores them. A world's access code is never shown.
 - `WA_CONFIRM_TIMEOUT_SECONDS`: how long the server waits for the user's answer to a confirmation (10 to 600; default 120, as before).
 
 ### Changed
 
+- Corrected field kinds. Person: `family`, `religion`, `characterPrototype`, `sexuality` and `genderidentity` are texts (BBCode); `birthplace`, `deathplace`, `residence`, `deity` and the circumstances of birth and death are short texts. Organization: `currency`, `territory` and `religion` are texts; government, power structure, economic system, veterancy and training level are short values; `formation` is a link. Rank: `type` is a short text, not an internal ID; `equatesTo` is a text. A value written to one of these fields is now sent in the form World Anvil keeps.
+- `wa_check`: a person counts as attached through `families` (the list of links), no longer through `family`, which is a text; a person's own read-only lists count as a link back for `one_way`, the inverse relations World Anvil computes still do not.
+- `learn_ids` reads organizations, locations, settlements, items and landmarks, the templates whose type is an internal ID; no longer ranks.
 - When a confirmation gets no answer, the refusal says that the client said it can ask the user, that it may not have shown the question, and what `WA_CONFIRM_WITH_USER=off` would do instead. Nothing is written, as before.
 - With `WA_CONFIRM_WITH_USER=off`, a batch's dry run says that confirmation by the user is turned off on this server, instead of saying the client cannot ask.
 - `docs/deployment.md` has a "Known issues" section: a confirmation question that does not appear (seen with the Claude app on a phone), what to do, and that validating without checking the box counts as a no.

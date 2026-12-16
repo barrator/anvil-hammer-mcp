@@ -60,6 +60,10 @@ export interface FieldDef {
    * `parsedContent`, and secrets or personal data such as a profile's tokens.
    */
   hidden?: true;
+  /** Computed by World Anvil from other elements' links (an inverse relation): never a link of this element. */
+  computed?: true;
+  /** The editor's label of the field (stage H probe), e.g. "Place of Birth" for birthplace. */
+  label?: string;
   note?: string;
 }
 

@@ -14,8 +14,139 @@ import {
 } from "./build.js";
 import { LIVE_OBSERVED, type ObservedKind } from "./observed.js";
 import { SPEC_TYPES } from "./spec-types.js";
+import { GENERIC_LABELS } from "./labels.js";
 import { TEMPLATES } from "./templates.js";
-import type { FieldDef, TemplateDef, TypeDef } from "./types.js";
+import type { FieldDef, FieldKind, TemplateDef, TypeDef } from "./types.js";
+
+/** Like seen(), for fields the stage H coverage run saw. */
+const seenH = (kind: FieldKind, extra: Partial<FieldDef> = {}): FieldDef =>
+  seen(kind, {
+    note: "Seen in a real response (stage H coverage run). Read-only until a live write confirms it.",
+    ...extra,
+  });
+
+/**
+ * World fields seen in real responses (stage H coverage run, two worlds) and in neither the spec
+ * nor the registry: unverified and read-only. The kind comes from the values seen, a string when
+ * every value was empty. Making one writable waits for a real need and a live write.
+ */
+const WORLD_SEEN: Record<string, FieldDef> = {
+  accessCode: seenH("string", {
+    hidden: true,
+    note: "The world's access code (a kind of password): never shown (stage H probe).",
+  }),
+  accessDeniedPage: seenH("string"),
+  activateVisibilityToggle: seenH("boolean"),
+  activationDescription: seenH("string"),
+  articlesPrivateOnCreation: seenH("boolean"),
+  authors: seenH("list"),
+  copyright: seenH("string"),
+  countArticleLikes: seenH("string"),
+  countComments: seenH("integer"),
+  coverSource: seenH("string"),
+  defaultCalendar: seenH("string"),
+  descriptionParsed: seenH("string", { hidden: true }),
+  discord: seenH("string"),
+  displayArticleTooltips: seenH("boolean"),
+  displayBlockHeaders: seenH("boolean"),
+  displayBootstrapVersion: seenH("string"),
+  displayCalendars: seenH("boolean"),
+  displayCampaigns: seenH("boolean"),
+  displayCommunityFeatures: seenH("boolean"),
+  displayCss: seenH("string"),
+  displayDefaultTheme: seenH("boolean"),
+  displayDiscussionBoards: seenH("boolean"),
+  displayFak: seenH("string"),
+  displayFollowers: seenH("boolean"),
+  displayHeroes: seenH("boolean"),
+  displayJs: seenH("string"),
+  displayMaps: seenH("boolean"),
+  displayOtherArticles: seenH("boolean"),
+  displayPanelCss: seenH("string"),
+  displayRecentArticles: seenH("boolean"),
+  displaySecureLinks: seenH("boolean"),
+  displaySharingButtons: seenH("boolean"),
+  displaySocials: seenH("boolean"),
+  displayStyles: seenH("object"),
+  displayTimelines: seenH("boolean"),
+  displayToC: seenH("boolean"),
+  displayWorldMeta: seenH("boolean"),
+  editor: seenH("string"),
+  facebook: seenH("string"),
+  followersNominal: seenH("string"),
+  followersPlural: seenH("string"),
+  foundationDramaExpanded: seenH("string"),
+  foundationGoal: seenH("string"),
+  foundationMetaExpanded: seenH("string"),
+  foundationMotivation: seenH("string"),
+  foundationThemeAgency: seenH("string"),
+  foundationThemeFeel: seenH("string"),
+  foundationThemeGenre: seenH("string"),
+  foundationThemeThemes: seenH("string"),
+  foundationThemeTone: seenH("string"),
+  foundationUsp: seenH("string"),
+  gatrackingcode: seenH("string"),
+  globalFooter: seenH("string"),
+  globalcover: seenH("object"),
+  goalWords: seenH("integer"),
+  homepageContent1: seenH("string"),
+  homepageContent2: seenH("string"),
+  homepageContent3: seenH("string"),
+  homepageContent4: seenH("string"),
+  inspirationBooks: seenH("string"),
+  inspirationImages: seenH("string"),
+  inspirationMoviesAndTv: seenH("string"),
+  inspirationMusic: seenH("string"),
+  isCommunity: seenH("boolean"),
+  isFeatured: seenH("boolean"),
+  isStored: seenH("boolean"),
+  isWhitelabel: seenH("boolean"),
+  jsonMetadata: seenH("string"),
+  lockSlug: seenH("boolean"),
+  markCompleteWorldMeta: seenH("boolean"),
+  metaDescription: seenH("string"),
+  metaTitle: seenH("string"),
+  openSecrets: seenH("boolean"),
+  ownerMembershipPrototype: seenH("ref"),
+  patreon: seenH("string"),
+  placementCalendars: seenH("string"),
+  placementMaps: seenH("string"),
+  placementTimelines: seenH("string"),
+  placementToc: seenH("string"),
+  prepareJs: seenH("string"),
+  rpgsystems: seenH("list"),
+  settingCosmology: seenH("string"),
+  settingGeography: seenH("string"),
+  settingNeedsAndRelations: seenH("string"),
+  settingPeopleAndHistory: seenH("string"),
+  settingPeopleSpeciesAndCultures: seenH("string"),
+  settingRules: seenH("string"),
+  settingSize: seenH("string"),
+  timeCurrentDay: seenH("integer"),
+  timeCurrentDescription: seenH("string"),
+  timeCurrentMonth: seenH("integer"),
+  timeCurrentYear: seenH("string"),
+  timeNeg: seenH("string"),
+  timeNegAbbr: seenH("string"),
+  timePos: seenH("string"),
+  timePosAbbr: seenH("string"),
+  twitch: seenH("string"),
+  twitter: seenH("string"),
+  views: seenH("integer"),
+  webhookGlobal: seenH("string"),
+  weight: seenH("string"),
+  worldCreditsOverride: seenH("string"),
+  worldDateFormat: seenH("string"),
+  worldScrapBook: seenH("string"),
+  worldmap: seenH("string"),
+};
+
+/** Subscriber group fields seen the same way. isDraft, isWip and state come back empty but are never stored: not added. */
+const SUBSCRIBERGROUP_SEEN: Record<string, FieldDef> = {
+  campaign: seenH("string"),
+  paidsubscribers: seenH("list"),
+  party: seenH("string"),
+};
 
 const CORE: Record<string, TypeDef> = {
   world: {
@@ -53,6 +184,7 @@ const CORE: Record<string, TypeDef> = {
       cover: spec("ref", { refType: "image" }),
       genres: spec("refs"),
       theme: spec("ref"),
+      ...WORLD_SEEN,
     },
     quirks: [],
   },
@@ -106,13 +238,13 @@ const CORE: Record<string, TypeDef> = {
       // Seen in real responses (E1 coverage and types runs), on every template: read-only until a live write.
       allowComments: seen("boolean"),
       allowContentCopy: seen("boolean"),
-      articleMetadata: seen("object"),
+      articleMetadata: seen("string"),
       articleNext: seen("ref", { refType: "article" }),
       articlePrevious: seen("ref", { refType: "article" }),
       badge: seen("string"),
       block: seen("ref", { refType: "block" }),
       commentPlaceholder: seen("string"),
-      communityUpdate: seen("string"),
+      communityUpdate: seen("boolean"),
       coverIsMap: seen("boolean"),
       coverSource: seen("string"),
       cssClasses: seen("string"),
@@ -145,7 +277,7 @@ const CORE: Record<string, TypeDef> = {
       timeline: seen("ref", { refType: "timeline" }),
       userMetadata: seen("object"),
       views: seen("integer"),
-      webhookUpdate: seen("string"),
+      webhookUpdate: seen("boolean"),
     },
     templates: {
       ...TEMPLATES,
@@ -153,7 +285,7 @@ const CORE: Record<string, TypeDef> = {
     quirks: [
       "templateType in lowercase works for every template even though the spec only lists 'article' (from notes).",
       "A new article is automatically marked WIP as well as draft (from notes).",
-      "Template-specific fields: the spec documents Location only; person, organization, settlement and rank were probed in stage B, location in the E1 types run (the spec's Location fields were all seen).",
+      "Template-specific fields: the spec documents Location only; person, organization, settlement and rank were probed in stage B, location in the E1 types run (the spec's Location fields were all seen), and 13 more templates in the stage H probe (World Anvil returns every field of a template, empty ones as null).",
     ],
   },
 
@@ -264,6 +396,7 @@ const CORE: Record<string, TypeDef> = {
       isDefault: spec("boolean"),
       isHidden: spec("boolean"),
       isAssignable: spec("boolean"),
+      ...SUBSCRIBERGROUP_SEEN,
     },
     quirks: [
       "No state, isDraft or isWip: the keys come back empty but are never stored (stage B write run).",
@@ -527,7 +660,20 @@ function applyObservations(base: Record<string, TypeDef>): Record<string, TypeDe
   return out;
 }
 
-export const REGISTRY: Record<string, TypeDef> = applyObservations(BASE);
+/** The editor's labels of the generic article fields (stage H probe; labels.ts). */
+function withGenericLabels(reg: Record<string, TypeDef>): Record<string, TypeDef> {
+  const article = reg.article;
+  if (!article) return reg;
+  const fields = Object.fromEntries(
+    Object.entries(article.fields).map(([f, d]) => [
+      f,
+      GENERIC_LABELS[f] ? { ...d, label: GENERIC_LABELS[f] } : d,
+    ]),
+  );
+  return { ...reg, article: { ...article, fields } };
+}
+
+export const REGISTRY: Record<string, TypeDef> = withGenericLabels(applyObservations(BASE));
 
 export const TYPE_NAMES = Object.keys(REGISTRY) as [string, ...string[]];
 

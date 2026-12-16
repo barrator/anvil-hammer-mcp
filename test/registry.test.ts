@@ -244,7 +244,12 @@ describe("registry", () => {
         .filter(([, f]) => f.writeRefusal === NOT_YET_WRITABLE)
         .map(([k]) => k)
         .sort();
-    expect(unverified("subscribergroup")).toEqual([]);
+    // Stage H coverage run: three subscriber group fields seen only on read (not its empty
+    // isDraft, isWip and state, which are never stored).
+    expect(unverified("subscribergroup")).toEqual(["campaign", "paidsubscribers", "party"]);
+    expect(unverified("subscribergroup")).toEqual(seenOnly("subscribergroup"));
+    for (const k of ["isDraft", "isWip", "state"])
+      expect(REGISTRY.subscribergroup!.fields, k).not.toHaveProperty(k);
     expect(unverified("category")).toEqual(seenOnly("category"));
     expect(unverified("timeline")).toEqual([]);
     expect(unverified("history")).toEqual([
@@ -288,6 +293,20 @@ describe("registry", () => {
       expect(REGISTRY.category!.fields[k]!.hidden, k).toBe(true);
     for (const t of ["blockfolder", "image", "rpgsystem"])
       expect(REGISTRY[t]!.fields.id, t).toMatchObject({ kind: "integer", kindConfirmed: true });
+  });
+
+  it("adds the world fields seen in stage H responses as read-only, hiding the access code", () => {
+    const w = REGISTRY.world!.fields;
+    const seenOnly = Object.entries(w).filter(([, f]) => f.writeRefusal === NOT_YET_WRITABLE);
+    expect(seenOnly).toHaveLength(105);
+    for (const [k, f] of seenOnly)
+      expect(f, k).toMatchObject({ status: "unverified", writable: false });
+    expect(w.displayMaps).toMatchObject({ kind: "boolean" });
+    expect(w.views).toMatchObject({ kind: "integer" });
+    expect(w.accessCode).toMatchObject({ hidden: true });
+    expect(w.descriptionParsed).toMatchObject({ hidden: true });
+    // Nothing a person would type stays writable without a live write.
+    expect(w.metaTitle!.writable).toBe(false);
   });
 
   it("knows the history fields wa_upsert_timeline_event will need, as links where they link", () => {
@@ -348,7 +367,9 @@ describe("registry", () => {
     // Fields seen only on read (inverse relations): unverified, read-only, outside the probe list.
     const readOnly = (d: { writable?: false; writeRefusal?: string }) =>
       d.writable === false && d.writeRefusal !== undefined;
-    for (const name of ["person", "organization", "settlement", "rank", "location"]) {
+    // The five of stages B and E1, and the 13 of the stage H probe.
+    expect(Object.keys(probe).sort()).toHaveLength(18);
+    for (const name of Object.keys(probe)) {
       const t = templates[name]!;
       expect(t.probed, name).toBe(true);
       const probed = Object.entries(t.fields).filter(([, d]) => !readOnly(d));
@@ -358,7 +379,7 @@ describe("registry", () => {
         expect(d.kindConfirmed, `${name}.${f}`).toBe(f in probe[name]!.kinds ? true : false);
       }
     }
-    expect(Object.keys(templates.person!.fields)).toHaveLength(123);
+    expect(Object.keys(templates.person!.fields)).toHaveLength(143);
     expect(templates.person!.fields.organization).toMatchObject({
       kind: "ref",
       refType: "article",
@@ -370,18 +391,39 @@ describe("registry", () => {
       kindConfirmed: true,
     });
     expect(templates.organization!.fields.type).toMatchObject({ refType: "internal" });
-    // Location (E1 types run): settlement's fields without children; history stays generic.
+    // Location (E1 types run): settlement's fields without children, plus the lists of links
+    // the stage H probe saw on a location (read-only); history stays generic.
+    const locationLists = [
+      "additionalRulers",
+      "conflicts",
+      "contenders",
+      "documents",
+      "ethnicities",
+      "items",
+      "materials",
+      "myths",
+      "plots",
+      "professions",
+      "ranks",
+    ];
     expect(Object.keys(templates.location!.fields).sort()).toEqual(
-      Object.keys(templates.settlement!.fields)
-        .filter((k) => !["children", "claimedCapitals", "includedOrganizations"].includes(k))
-        .sort(),
+      [
+        ...Object.keys(templates.settlement!.fields).filter(
+          (k) => !["children", "claimedCapitals"].includes(k),
+        ),
+        ...locationLists.filter((k) => !(k in templates.settlement!.fields)),
+      ].sort(),
     );
+    for (const k of locationLists) {
+      expect(templates.location!.fields[k], k).toMatchObject({ kind: "refs", writable: false });
+    }
     expect(templates.location!.fields).not.toHaveProperty("history");
     // Inverse relations seen on hand-made articles: unverified, read-only, refused with the reason.
     for (const [t, f] of [
       ["organization", "familymembers"],
       ["settlement", "claimedCapitals"],
       ["settlement", "includedOrganizations"],
+      ["location", "includedOrganizations"],
     ] as const)
       expect(templates[t]!.fields[f], `${t}.${f}`).toMatchObject({
         kind: "refs",
@@ -391,8 +433,8 @@ describe("registry", () => {
           /computed by World Anvil from the links of other articles/,
         ),
       });
-    for (const f of ["claimedCapitals", "includedOrganizations"])
-      expect(templates.location!.fields, f).not.toHaveProperty(f);
+    // A location may list the organizations linked to it (stage H probe); claiming a capital is a settlement's.
+    expect(templates.location!.fields).not.toHaveProperty("claimedCapitals");
     expect(templates.location!.fields.type).toMatchObject({ refType: "internal" });
   });
 
@@ -424,5 +466,19 @@ describe("registry", () => {
     expect(tpl.text).toContain("internal type ID");
     const bad = await call("wa_describe", { type: "secret", template: "person" });
     expect(bad.isError).toBe(true);
+  });
+
+  it("wa_describe gives the editor's label of a field (stage H)", async () => {
+    const { call } = await connect();
+    const person = JSON.parse(
+      (await call("wa_describe", { type: "article", template: "person" })).text,
+    ) as {
+      fields: Record<string, { label?: string }>;
+    };
+    expect(person.fields.birthplace!.label).toBe("Place of Birth");
+    const lang = await call("wa_describe", { type: "article", template: "language" });
+    expect(lang.isError, lang.text).toBe(false);
+    const article = await call("wa_describe", { type: "article" });
+    expect(article.text).toContain('"label": "Sidebar Panel Top"');
   });
 });
