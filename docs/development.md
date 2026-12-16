@@ -23,7 +23,7 @@ Live tests hit the real API, are run by hand and never in CI. They can only touc
    ```json
    { "testWorldId": "<your test world ID>" }
    ```
-   Optional: `"ledgerFile"` (default `live-test.ledger.json`, gitignored), the list of `MCP-TEST-` elements created by tests.
+   Optional: `"ledgerFile"` (default `live-test.ledger.json`, gitignored), the list of `MCP-TEST-` elements created by tests; `"probeWorldId"`, a second world that only the read-only probes (`test:live:templates`, `test:live:coverage`) read, never written.
 2. Run with the keys in files (readable by you only, `chmod 600`):
    ```bash
    WA_APP_KEY_FILE=/path/to/app-key WA_AUTH_TOKEN_FILE=/path/to/auth-token npm run test:live
@@ -34,12 +34,12 @@ Other live commands (same keys and config):
 
 | Command                       | What it does                                                                                                                          |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run test:live:templates` | Read-only: lists each template's fields at granularity 2 (`live-template-report.json`).                                               |
+| `npm run test:live:templates` | Read-only: maps every template of the test world and of the probe world at granularity 2: field names (empty ones included), kinds of filled values, link targets, differences with the registry, and the editor labels of `_discovery…` articles (`live-template-report.json`; the summary holds names and counts only). |
 | `npm run test:live:write`     | Learns an organization type of the test world (its checks are skipped if there is none), then creates `MCP-TEST-` elements, updates, provokes a conflict, restores, and deletes them all (`live-write-report.json`). |
 | `npm run test:live:cleanup`   | Deletes everything in the ledger, for a write run that stopped halfway. `WA_LIVE_FORGET=<id>[,<id>]` drops an element the API cannot delete from the ledger only (then delete it on the site). |
 | `npm run test:live:bbcode`    | Read-only: BBCode forms of the test world's texts and a round trip check (`live-bbcode-report.json`; its `localOnly` section may hold your words: never paste it). |
 | `npm run test:live:content`   | Creates `MCP-TEST-` articles with converted text and keeps them for a visual check, then `test:live:cleanup`. |
-| `npm run test:live:coverage`  | Read-only: every type in the test world (and children), your profile and block templates, shared lists (`live-coverage-report.json`). |
+| `npm run test:live:coverage`  | Read-only: every type in the test world and the probe world (up to 50 elements per type there) and their children, your profile and block templates, shared lists (`live-coverage-report.json`). |
 | `npm run test:live:timeline`  | Creates `MCP-TEST-` parallel timelines and events and keeps them for a visual check (`live-timeline-report.json`).                    |
 | `npm run test:live:types`     | Creates, reads, updates and deletes one `MCP-TEST-` element of each world type, maps excluded (`live-types-report.json`).             |
 | `npm run test:live:batch`     | Learns an organization type, creates an `MCP-TEST-` subscriber group, then runs batches in the test world: two upserted organizations typed by name and a person (dry run writes nothing; read back private, draft, typed, with the group), the same upserts again (no duplicate), three updates with a change in between (the batch stops on it), a changed list and a reused token (refused), and `on_error: "continue"`; deletes everything (`live-batch-report.json`). |

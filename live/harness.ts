@@ -10,6 +10,9 @@
  * a notebook's sections…), the token owner's own profile and block templates,
  * and World Anvil's shared lists (marker types, RPG systems). Those account and
  * shared elements can never serve as a create's proof, and are never written.
+ * Stage H adds the optional probe world: read like the test world, but only in
+ * runs that cannot write (a guard that can write refuses to be built with it);
+ * nothing from it can prove a create or enter the ledger.
  * Never weaken these rules.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -24,6 +27,8 @@ export const DEFAULT_LEDGER = "live-test.ledger.json";
 export interface LiveConfig {
   testWorldId: string;
   ledgerFile: string;
+  /** A second world that read-only probes may read (stage H). Never written. */
+  probeWorldId?: string;
 }
 
 export class HarnessError extends Error {
@@ -46,7 +51,7 @@ export function loadLiveConfig(
     throw new HarnessError(`Live-test config ${p} is not valid JSON.`);
   }
   const c = raw as Record<string, unknown>;
-  const allowed = new Set(["testWorldId", "ledgerFile"]);
+  const allowed = new Set(["testWorldId", "ledgerFile", "probeWorldId"]);
   for (const k of Object.keys(c))
     if (!allowed.has(k)) throw new HarnessError(`Unknown key "${k}" in ${p}.`);
   if (typeof c.testWorldId !== "string" || !c.testWorldId.trim()) {
@@ -54,7 +59,20 @@ export function loadLiveConfig(
   }
   const ledgerFile =
     typeof c.ledgerFile === "string" && c.ledgerFile ? c.ledgerFile : DEFAULT_LEDGER;
-  return { testWorldId: c.testWorldId.trim(), ledgerFile: resolve(ledgerFile) };
+  const testWorldId = c.testWorldId.trim();
+  let probeWorldId: string | undefined;
+  if (c.probeWorldId !== undefined) {
+    if (typeof c.probeWorldId !== "string" || !c.probeWorldId.trim())
+      throw new HarnessError(`${p}: "probeWorldId" must be a non-empty string.`);
+    probeWorldId = c.probeWorldId.trim();
+    if (probeWorldId === testWorldId)
+      throw new HarnessError(`${p}: "probeWorldId" must differ from "testWorldId".`);
+  }
+  return {
+    testWorldId,
+    ledgerFile: resolve(ledgerFile),
+    ...(probeWorldId ? { probeWorldId } : {}),
+  };
 }
 
 export interface LedgerEntry {
@@ -145,6 +163,11 @@ export interface GuardOptions {
   ledger: Pick<Ledger, "has"> & Partial<Pick<Ledger, "record" | "remove">>;
   /** Read-only runs refuse every write outright. */
   readOnly: boolean;
+  /**
+   * The probe world (stage H): read like the test world, only by a read-only
+   * guard. Its elements are kept apart: they never prove a create.
+   */
+  probeWorldId?: string;
 }
 
 /** Ids referenced in a request body: {id} values and [{id}] lists, at the top level. */
@@ -173,8 +196,18 @@ function referencedIds(body: Record<string, unknown>): string[] {
  * leaves the process. Ids returned by lists of the test world become readable.
  */
 export function createGuardedFetch(inner: typeof fetch, opts: GuardOptions) {
+  if (opts.probeWorldId !== undefined && !opts.readOnly)
+    throw new HarnessError(
+      "Live-test harness refused: the probe world can only be read by a run that cannot write.",
+    );
+  if (opts.probeWorldId !== undefined && opts.probeWorldId === opts.testWorldId)
+    throw new HarnessError(
+      "Live-test harness refused: the probe world must differ from the test world.",
+    );
   /** Elements of the test world: id → element paths it was listed as ("*": unknown type). */
   const discovered = new Map<string, Set<string>>();
+  /** Elements of the probe world (read-only runs only): readable, never a create's proof. */
+  const probe = new Map<string, Set<string>>();
   /** The token owner's account and shared elements: readable, never a create's proof, never written. */
   const account = new Map<string, Set<string>>();
   let ownUserId: string | undefined;
@@ -190,6 +223,7 @@ export function createGuardedFetch(inner: typeof fetch, opts: GuardOptions) {
     return !isNumericId(id) || types.has(type) || types.has("*");
   };
   const inWorld = (id: string, type: string) => seenAs(discovered, id, type) || opts.ledger.has(id);
+  const inProbe = (id: string, type: string) => seenAs(probe, id, type);
 
   const refuse = (why: string): never => {
     refused.push(why);
@@ -204,6 +238,7 @@ export function createGuardedFetch(inner: typeof fetch, opts: GuardOptions) {
     const method = (init.method ?? "GET").toUpperCase();
     const id = url.searchParams.get("id") ?? undefined;
     const isTestWorld = id === opts.testWorldId;
+    const isProbeWorld = opts.probeWorldId !== undefined && id === opts.probeWorldId;
 
     /** Where ids returned by this call go, and as which type. */
     let collect: { into: Map<string, Set<string>>; type: string } | undefined;
@@ -218,12 +253,14 @@ export function createGuardedFetch(inner: typeof fetch, opts: GuardOptions) {
     } else if (method === "POST" && path === "user/worlds") {
       // The owner's world list; tests only check whether the test world is in it.
     } else if (method === "GET" && path === "world") {
-      if (!isTestWorld) refuse("reading a world other than the test world");
+      if (!isTestWorld && !isProbeWorld)
+        refuse("reading a world other than the test world (or the probe world)");
     } else if (method === "GET" && path === "user") {
       if (!id || id !== ownUserId) refuse("reading a user other than the token's own user");
     } else if (method === "POST" && WORLD_LISTS.test(path)) {
-      if (!isTestWorld) refuse("listing a world other than the test world");
-      collect = { into: discovered, type: route?.type ?? "*" };
+      if (!isTestWorld && !isProbeWorld)
+        refuse("listing a world other than the test world (or the probe world)");
+      collect = { into: isProbeWorld ? probe : discovered, type: route?.type ?? "*" };
     } else if (method === "POST" && SHARED_LISTS.has(path)) {
       if (id !== undefined) refuse("a shared list takes no parent");
       collect = { into: account, type: route!.type };
@@ -235,16 +272,16 @@ export function createGuardedFetch(inner: typeof fetch, opts: GuardOptions) {
       const parentScope = REGISTRY[route.parent]?.scope ?? "world";
       if (!id) refuse(`listing ${path} needs a parent`);
       if (parentScope === "world") {
-        if (!inWorld(id!, parent))
-          refuse("listing under an element not discovered in the test world");
-        collect = { into: discovered, type: route.type };
+        if (inWorld(id!, parent)) collect = { into: discovered, type: route.type };
+        else if (inProbe(id!, parent)) collect = { into: probe, type: route.type };
+        else refuse("listing under an element not discovered in the test world");
       } else {
         if (!seenAs(account, id!, parent))
           refuse("listing under an account element not discovered");
         collect = { into: account, type: route.type };
       }
     } else if (method === "GET") {
-      if (!id || !(inWorld(id, path) || seenAs(account, id, path))) {
+      if (!id || !(inWorld(id, path) || inProbe(id, path) || seenAs(account, id, path))) {
         refuse("reading an element not discovered in the test world");
       }
     } else if (method === "PUT" || method === "PATCH" || method === "DELETE") {
@@ -313,6 +350,8 @@ export function createGuardedFetch(inner: typeof fetch, opts: GuardOptions) {
     fetch: guarded,
     /** Ids discovered in the test world so far. */
     discoveredIds: () => [...discovered.keys()],
+    /** Ids discovered in the probe world so far. */
+    probeIds: () => [...probe.keys()],
     refused,
   };
 }

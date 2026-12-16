@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { analyzeTemplates, kindOf } from "../live/template-analysis.js";
+import {
+  analyzeTemplates,
+  discoveryLabel,
+  kindOf,
+  linkTarget,
+  mapTemplates,
+  valueKind,
+} from "../live/template-analysis.js";
 
 const generic = {
   id: "a",
@@ -85,5 +92,135 @@ describe("template probe analysis", () => {
       kindOf({ id: "x" }),
       kindOf({}),
     ]).toEqual(["string", "number", "boolean", "null", "array", "ref", "object"]);
+  });
+});
+
+describe("template map (stage H)", () => {
+  const ref = (id: string, type: string) => ({ id, title: "Invented", type });
+  const base = (template: string, title: string) => ({
+    id: `article-${title}`,
+    title,
+    templateType: template,
+    slug: `${title}-slug`,
+    url: `https://www.worldanvil.com/w/invented-world/a/${title}`,
+    sidepanelcontenttop: "[p][b]Sidebar Panel Top[/b][/p]\n",
+    success: true,
+  });
+
+  it("names the kind of every value and the target of every link", () => {
+    expect(
+      [
+        null,
+        "",
+        [],
+        {},
+        "Given_Name",
+        "[p][b]Family Ties[/b][/p]\n",
+        "Of @[Invented](Article:article-x)",
+        3,
+        false,
+        { date: "2026-12-12 21:15:45.000000", timezone: "UTC" },
+        ref("a-1", "Person"),
+        [ref("a-1", "Organization")],
+        ["plain", "values"],
+        { some: "object" },
+      ].map(valueKind),
+    ).toEqual([
+      "empty",
+      "empty",
+      "empty",
+      "empty",
+      "text",
+      "bbcode",
+      "bbcode",
+      "number",
+      "boolean",
+      "date",
+      "link",
+      "links",
+      "array",
+      "object",
+    ]);
+    expect(linkTarget({ id: 9, entityClass: "Image" })).toBe("image");
+    expect(linkTarget({ id: "t-1", title: "Invented, Group", type: "OrganizationType" })).toBe(
+      "internal",
+    );
+    expect(linkTarget(ref("a-1", "MilitaryConflict"))).toBe("militaryconflict");
+    expect(linkTarget({ id: -1 })).toBeUndefined();
+  });
+
+  it("takes a label only from the editor's words: no link, ID, long text or title", () => {
+    expect(discoveryLabel("[p][b]Circumstances of Birth[/b][/p]\n[p][/p]")).toBe(
+      "Circumstances of Birth",
+    );
+    expect(discoveryLabel("x".repeat(61))).toBeUndefined();
+    expect(discoveryLabel("https://www.worldanvil.com/w/invented")).toBeUndefined();
+    expect(discoveryLabel("0a1b2c3d-1111-2222-3333-444455556666")).toBeUndefined();
+    expect(discoveryLabel("[p]_discovery_country[/p]")).toBeUndefined();
+    expect(discoveryLabel(42)).toBeUndefined();
+  });
+
+  it("maps every template against the registry, with labels from discovery articles only", () => {
+    const m = mapTemplates([
+      { ...base("article", "_discovery_generic"), content: null },
+      {
+        ...base("person", "_discovery_character"),
+        firstname: "Given_Name",
+        family: "[p][b]Family Ties[/b][/p]\n",
+        birthplace: "Place of Birth",
+        families: [ref("a-2", "Organization")],
+        organization: ref("a-2", "Organization"),
+        portrait: { id: 9, entityClass: "Image" },
+        nickname: null,
+      },
+      { ...base("person", "Invented Real Person"), firstname: "Real words", family: null },
+      {
+        ...base("rank", "_discovery_title"),
+        type: "Academic, Honorific",
+        currentHolders: [ref("a-3", "Person")],
+      },
+      { ...base("landmark", "_discovery_building"), constructed: "Constructed", owner: null },
+    ]);
+    const person = m.templates.person!;
+    expect(person.inRegistry).toBe(true);
+    expect(person.articles).toBe(2);
+    expect(person.fields.firstname).toEqual({
+      kinds: ["text"],
+      targets: [],
+      returned: 2,
+      filled: 2,
+      label: "Given_Name",
+    });
+    expect(person.fields.organization).toMatchObject({
+      kinds: ["link"],
+      targets: ["organization"],
+    });
+    expect(person.fields.nickname).toMatchObject({ kinds: [], filled: 0, returned: 1 });
+    expect(person.notInRegistry).toEqual(["families"]);
+    expect(person.kindDiffers).toEqual(
+      expect.arrayContaining([
+        { field: "family", registry: "link", seen: "bbcode" },
+        { field: "birthplace", registry: "link", seen: "text" },
+      ]),
+    );
+    expect(person.kindDiffers.map((d) => d.field)).not.toContain("portrait");
+    expect(m.templates.rank!.kindDiffers).toEqual([
+      { field: "type", registry: "link:internal", seen: "text" },
+    ]);
+    expect(m.templates.rank!.notInRegistry).toEqual(["currentHolders"]);
+    expect(m.templates.landmark).toMatchObject({
+      inRegistry: false,
+      articles: 1,
+      notInRegistry: [],
+      notReturned: [],
+      fields: { constructed: { kinds: ["text"], label: "Constructed" }, owner: { filled: 0 } },
+    });
+    // Generic fields: a BBCode field gives its label; titles, slugs and URLs never do.
+    expect(m.generic.fields.sidepanelcontenttop!.label).toBe("Sidebar Panel Top");
+    for (const k of ["title", "slug", "url"]) expect(m.generic.fields[k]!.label).toBeUndefined();
+    expect(m.discoveryArticles).toBe(4);
+    // A real article's words are never kept.
+    expect(JSON.stringify(m)).not.toContain("Real words");
+    expect(JSON.stringify(m)).not.toContain("Invented Real Person");
   });
 });

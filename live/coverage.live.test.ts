@@ -2,7 +2,9 @@
  * Stage E coverage probe: READ-ONLY. For every registered type, list what the
  * test world holds (and the children of what it finds), read a few elements at
  * every granularity, and record structure only: field names, JSON kinds,
- * routes that worked. Also reads the token owner's own profile and block
+ * routes that worked. Stage H: when the live config names a probe world, the
+ * same is done there, reading up to PROBE_SAMPLES elements of each type so that
+ * everything it holds is seen; counts per world, never an ID. Also reads the token owner's own profile and block
  * templates and World Anvil's shared lists (field names only). Elements made
  * by hand in the test world are only read, never modified: this run cannot
  * write at all.
@@ -30,6 +32,8 @@ import { LiveReport } from "./report.js";
 const REPORT_FILE = process.env.WA_LIVE_COVERAGE_REPORT ?? "live-coverage-report.json";
 /** Elements read per type (each at every granularity: about 3 s per element). */
 const SAMPLES = 3;
+/** In the probe world, read (nearly) everything: up to this many elements per type. */
+const PROBE_SAMPLES = 50;
 /** Parents whose children are listed, per parent type. */
 const PARENTS = 2;
 
@@ -37,6 +41,7 @@ const report = new LiveReport();
 let client: WorldAnvilClient;
 let guard: ReturnType<typeof createGuardedFetch>;
 let testWorldId: string;
+let probeWorldId: string | undefined;
 /** type → ids read, so children can be listed under them. */
 const found = new Map<string, string[]>();
 /** type → every id listed (for the era and lane shapes, read at granularity 2). */
@@ -49,11 +54,14 @@ beforeAll(() => {
   }
   const live = loadLiveConfig();
   testWorldId = live.testWorldId;
-  report.hide(testWorldId);
+  probeWorldId = live.probeWorldId;
+  report.hide(testWorldId, ...(probeWorldId ? [probeWorldId] : []));
+  // Read-only: the only kind of run that may read the probe world.
   guard = createGuardedFetch(fetch, {
     testWorldId,
     ledger: new Ledger(live.ledgerFile),
     readOnly: true,
+    ...(probeWorldId ? { probeWorldId } : {}),
   });
   client = new WorldAnvilClient(loadSecrets(process.env), { fetch: guard.fetch });
 });
@@ -78,9 +86,10 @@ afterAll(() => {
   report.assertAllPassed();
 });
 
-async function sample(type: string, items: Json[]) {
+async function sample(type: string, items: Json[], samples = SAMPLES) {
   const ids = items.map(idOf).filter((x): x is string => x !== undefined);
-  for (const id of ids.slice(0, SAMPLES)) {
+  report.hideAll(ids.slice(0, samples));
+  for (const id of ids.slice(0, samples)) {
     report.hide(id);
     await readAllGranularities(report, client, type, id);
   }
@@ -92,27 +101,44 @@ async function sample(type: string, items: Json[]) {
 }
 
 describe("coverage probe: world elements", () => {
-  it("lists every world type in the test world, then the children of what it found", async () => {
+  it("lists every world type in the test world (and the probe world), then the children of what it found", async () => {
     const worldTypes = Object.values(REGISTRY).filter(
       (t) => t.list && scopeOf(t) === "world" && t.name !== "world",
     );
-    // Top-level lists first, then children in registry order until nothing new is found.
-    const pending = new Set(worldTypes.map((t) => t.name));
-    for (let round = 0; round < 5 && pending.size; round++) {
-      for (const name of [...pending]) {
-        const t = REGISTRY[name]!;
-        const parentType = t.list!.parentType;
-        if (parentType === "world") {
-          await sample(name, await listType(report, client, name, testWorldId));
-          pending.delete(name);
-        } else if (found.has(parentType)) {
-          for (const pid of found.get(parentType)!)
-            await sample(name, await listType(report, client, name, pid));
+    const worlds = [
+      { role: "test", id: testWorldId, samples: SAMPLES },
+      ...(probeWorldId ? [{ role: "probe", id: probeWorldId, samples: PROBE_SAMPLES }] : []),
+    ];
+    const listedPerWorld: Record<string, Record<string, number>> = {};
+    const nothingToList: Record<string, string[]> = {};
+    for (const w of worlds) {
+      // The world itself, at every granularity (field names only).
+      await readAllGranularities(report, client, "world", w.id);
+      const counts: Record<string, number> = {};
+      const parents = new Map<string, string[]>();
+      // Top-level lists first, then children in registry order until nothing new is found.
+      const pending = new Set(worldTypes.map((t) => t.name));
+      for (let round = 0; round < 5 && pending.size; round++) {
+        for (const name of [...pending]) {
+          const t = REGISTRY[name]!;
+          const parentType = t.list!.parentType;
+          const under = parentType === "world" ? [w.id] : parents.get(parentType);
+          if (!under) continue;
+          for (const pid of under) {
+            const items = await listType(report, client, name, pid);
+            counts[name] = (counts[name] ?? 0) + items.length;
+            await sample(name, items, w.samples);
+            const ids = items.map(idOf).filter((x): x is string => x !== undefined);
+            parents.set(name, [...(parents.get(name) ?? []), ...ids.slice(0, w.samples)]);
+          }
           pending.delete(name);
         }
       }
+      listedPerWorld[w.role] = counts;
+      nothingToList[w.role] = [...pending];
     }
-    report.quirks.typesWithNothingToList = [...pending];
+    report.quirks.listedPerWorld = listedPerWorld;
+    report.quirks.typesWithNothingToList = nothingToList;
   });
 
   it("records the shape of eras and lanes without any id or title", async () => {
