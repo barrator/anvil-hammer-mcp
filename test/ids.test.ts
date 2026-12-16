@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { IdCache } from "../src/ids/cache.js";
+import { templatesWithInternalIds } from "../src/ids/learn.js";
 import { FAKE_APP_KEY, FAKE_TOKEN, seedData } from "./helpers/fake-wa.js";
 import { connect } from "./helpers/setup.js";
 
@@ -146,6 +147,17 @@ describe("discovered IDs through the tools", () => {
     const d = await call("wa_describe");
     expect(d.text).not.toContain("Hidden Order");
     expect(d.text).not.toContain("otype-hidden-0001");
+  });
+
+  it("reads only the templates whose type is an internal ID (stage H map)", () => {
+    // A rank's type is a text chosen in the editor, not an internal ID (stage H probe).
+    expect(templatesWithInternalIds()).toEqual([
+      "item",
+      "landmark",
+      "location",
+      "organization",
+      "settlement",
+    ]);
   });
 
   it("learn_ids reads the typed templates of readable worlds, then skips unchanged articles", async () => {

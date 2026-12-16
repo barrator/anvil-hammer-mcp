@@ -93,8 +93,10 @@ function world(): Record<string, El[]> {
         state: "public",
         category: ref("category-chk-priv"),
       }),
+      // families is a read-only list (stage H probe): it still counts as a link back.
       art("article-chk-person-1", "Invented Alice", "person", {
-        family: ref("article-chk-org-1"),
+        families: [ref("article-chk-org-1")],
+        family: "[p]A family described in text is not a link.[/p]",
         sidebarcontent: "[p][/p]",
         content: "[p]@[Moved](Article:article-chk-moved) @[Unread](Article:article-chk-failed)[/p]",
       }),
@@ -111,7 +113,9 @@ function world(): Record<string, El[]> {
         type: { id: "ltype-fake-0001", title: "Invented Kind", entityClass: "LocationType" },
       }),
       art("article-chk-dup-1", "Invented Twin", "article"),
-      art("article-chk-dup-2", " invented  TWIN ", "person", { family: ref("article-chk-org-1") }),
+      art("article-chk-dup-2", " invented  TWIN ", "person", {
+        families: [ref("article-chk-org-1")],
+      }),
       art("article-chk-placeholder", "Invented Placeholder", "article", { category: { id: -1 } }),
     ],
     secret: [

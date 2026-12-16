@@ -55,7 +55,7 @@ export const neverConfirmedStored = (kind: FieldKind, what: string): FieldDef =>
 
 /** Why a field seen only in read responses is refused on write. */
 export const NOT_YET_WRITABLE =
-  "it has only been seen in read responses (E1 live runs); it becomes writable only on a real need, once a live write test confirms that World Anvil stores it.";
+  "it has only been seen in read responses (live runs); it becomes writable only on a real need, once a live write test confirms that World Anvil stores it.";
 
 /**
  * Field name seen in a real read response (E1 live runs), not in the spec:

@@ -169,6 +169,8 @@ describe("template map (stage H)", () => {
         family: "[p][b]Family Ties[/b][/p]\n",
         birthplace: "Place of Birth",
         families: [ref("a-2", "Organization")],
+        inventedRelatives: [ref("a-2", "Organization")],
+        familyorganization: "Words, not a link",
         organization: ref("a-2", "Organization"),
         portrait: { id: 9, entityClass: "Image" },
         nickname: null,
@@ -178,8 +180,10 @@ describe("template map (stage H)", () => {
         ...base("rank", "_discovery_title"),
         type: "Academic, Honorific",
         currentHolders: [ref("a-3", "Person")],
+        equatesTo: ref("a-3", "Person"),
       },
-      { ...base("landmark", "_discovery_building"), constructed: "Constructed", owner: null },
+      // A template the registry does not have (not added in stage H: no field was filled).
+      { ...base("vehicle", "_discovery_vehicle"), constructed: "Constructed", owner: null },
     ]);
     const person = m.templates.person!;
     expect(person.inRegistry).toBe(true);
@@ -196,19 +200,17 @@ describe("template map (stage H)", () => {
       targets: ["organization"],
     });
     expect(person.fields.nickname).toMatchObject({ kinds: [], filled: 0, returned: 1 });
-    expect(person.notInRegistry).toEqual(["families"]);
-    expect(person.kindDiffers).toEqual(
-      expect.arrayContaining([
-        { field: "family", registry: "link", seen: "bbcode" },
-        { field: "birthplace", registry: "link", seen: "text" },
-      ]),
-    );
+    expect(person.notInRegistry).toEqual(["inventedRelatives"]);
+    // family (BBCode), birthplace (text) and families (links) match the registry since stage H.
+    expect(person.kindDiffers).toEqual([
+      { field: "familyorganization", registry: "link", seen: "text" },
+    ]);
     expect(person.kindDiffers.map((d) => d.field)).not.toContain("portrait");
     expect(m.templates.rank!.kindDiffers).toEqual([
-      { field: "type", registry: "link:internal", seen: "text" },
+      { field: "equatesTo", registry: "bbcode", seen: "link" },
     ]);
-    expect(m.templates.rank!.notInRegistry).toEqual(["currentHolders"]);
-    expect(m.templates.landmark).toMatchObject({
+    expect(m.templates.rank!.notInRegistry).toEqual([]);
+    expect(m.templates.vehicle).toMatchObject({
       inRegistry: false,
       articles: 1,
       notInRegistry: [],

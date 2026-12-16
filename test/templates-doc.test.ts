@@ -18,9 +18,11 @@ describe("docs/templates.md", () => {
 
   it("lists every template with its own fields", () => {
     const doc = renderTemplatesDoc(REGISTRY.article!);
-    for (const name of ["location", "organization", "person", "rank", "settlement"])
+    for (const name of ["location", "organization", "person", "rank", "settlement", "language"])
       expect(doc).toContain(`## ${name}`);
     expect(doc).toContain("| `motto` |");
-    expect(doc).toMatch(/\| `portrait` \| ref \| image \| verified/);
+    expect(doc).toMatch(/\| `portrait` \| [^|]* \| ref \| image \| verified/);
+    // The editor's label (stage H probe).
+    expect(doc).toMatch(/\| `birthplace` \| Place of Birth \| string \|/);
   });
 });

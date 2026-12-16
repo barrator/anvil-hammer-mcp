@@ -272,6 +272,28 @@ describe("new world types", () => {
     expect(fake.calls.filter((c) => c.method === "PUT")).toHaveLength(1);
   });
 
+  it("never shows a world's access code or its rendered description (stage H)", async () => {
+    const data = seedData();
+    Object.assign(data.worlds[2]!, {
+      accessCode: "invented-code-1234",
+      descriptionParsed: "<p>Rendered invented HTML</p>",
+      displayMaps: true,
+    });
+    const { call } = await connect({ data });
+    const r = await call("wa_get", { type: "world", id: "world-edit-0003" });
+    expect(r.isError, r.text).toBe(false);
+    expect(r.text).not.toContain("invented-code-1234");
+    expect(r.text).not.toContain("Rendered invented HTML");
+    expect(untrustedJson(r.text)).toMatchObject({ displayMaps: true });
+    const w = await call("wa_update", {
+      type: "world",
+      id: "world-edit-0003",
+      data: { displayMaps: false },
+    });
+    expect(w.isError).toBe(true);
+    expect(w.text).toMatch(/displayMaps.*only been seen in read responses/s);
+  });
+
   it("never shows a timeline event's rendered HTML", async () => {
     const { call } = await connect({ data: withGroupsAndTimelines() });
     const r = await call("wa_get", { type: "history", id: "history-edit-0001", granularity: "2" });

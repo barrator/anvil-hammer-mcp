@@ -48,7 +48,7 @@ export const CHECK_DESCRIPTIONS: Record<CheckKind, string> = {
   public_model: "model articles that are public",
   no_type: "organizations, locations and settlements without a type",
   person_unattached:
-    "persons with none of family, familyorganization, organization and organizations",
+    "persons with none of families, familyorganization, organization and organizations",
   one_way:
     "organizations that list (people, leader, familyleader) or mention a person whose page neither links to them nor mentions them",
   public_in_private_category: "public articles or categories in a private category",
@@ -59,7 +59,7 @@ export const CHECK_DESCRIPTIONS: Record<CheckKind, string> = {
 
 /** Templates whose articles need a type (an internal ID). */
 const TYPED_TEMPLATES = new Set(["organization", "location", "settlement"]);
-const PERSON_LINKS = ["family", "familyorganization", "organization", "organizations"];
+const PERSON_LINKS = ["families", "familyorganization", "organization", "organizations"];
 const MEMBER_FIELDS = ["people", "leader", "familyleader"];
 const FILE = /^([A-Za-z0-9_-]{1,100})\.json$/;
 
@@ -145,7 +145,9 @@ function record(type: string, el: Json, opts: CheckOptions): Rec | undefined {
       const ids = refIds(v);
       if (!ids.length) continue;
       rec.refs[name] = ids;
-      if (f.refType === "article" && f.writable !== false) for (const x of ids) rec.links.add(x);
+      // Links this element makes itself (read-only lists included), not the inverse relations
+      // World Anvil computes from other articles.
+      if (f.refType === "article" && !f.computed) for (const x of ids) rec.links.add(x);
     } else if (f.bbcode && !f.hidden && readText && typeof v === "string") {
       for (const m of mentionsIn(v)) rec.mentions.push({ field: name, ...m });
       const trimmed = v.trim();
