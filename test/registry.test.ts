@@ -191,6 +191,8 @@ describe("registry", () => {
       "history",
       // E1 runs.
       "map",
+      // Stage K author run.
+      "layer",
       "marker",
       "markertype",
       "notebook",
@@ -206,15 +208,9 @@ describe("registry", () => {
     ])
       expect(REGISTRY[name]!.status, name).toBe("verified");
     // Never seen in a real response; an empty list confirms the list verb only.
-    for (const name of ["layer", "markergroup", "block", "variable", "manuscript", "blocktemplate"])
+    for (const name of ["markergroup", "block", "variable", "manuscript", "blocktemplate"])
       expect(REGISTRY[name]!.status, name).toBe("unverified");
-    for (const name of [
-      "layer",
-      "markergroup",
-      "variablecollection",
-      "manuscript",
-      "blocktemplate",
-    ])
+    for (const name of ["markergroup", "variablecollection", "manuscript", "blocktemplate"])
       expect(REGISTRY[name]!.verifiedVerbs, name).toEqual(["list"]);
     expect(REGISTRY.notebook!.verifiedVerbs).toEqual(["get", "create", "update", "delete"]);
     expect(REGISTRY.article!.verifiedVerbs).toEqual(["get", "list", "create", "update", "delete"]);
@@ -270,7 +266,7 @@ describe("registry", () => {
       notebook: ["activeNoteId", "coverSource", "editor", "metadata"],
       notesection: ["editor"],
       note: ["editor", "metadata"],
-      chronicle: ["almanac", "author", "description"],
+      chronicle: ["almanac", "description"],
     };
     for (const [type, names] of Object.entries(expected))
       for (const k of names)

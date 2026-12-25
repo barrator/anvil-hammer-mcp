@@ -7,8 +7,7 @@
  *
  * ARTICLES ONLY. A secret given to another author (2026-12-25) could no longer
  * be read, changed, given back or deleted by the world's owner: World Anvil
- * answers 403. Other types are untested and may do the same, so testing one
- * may leave an element only the site can delete: ask the owner first.
+ * answers 403. The other types are in author-types.live.test.ts.
  *
  * The other author's user ID comes from WA_LIVE_AUTHOR_ID, never from the repository.
  *

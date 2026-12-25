@@ -7,11 +7,10 @@
  * for them; the coverage probe reports whether real values hold BBCode tags.
  */
 import {
-  AUTHOR_UNTESTED,
   COMMON,
   bb,
   ignoredWhenSent,
-  lockedAuthor,
+  lockingAuthor,
   neverConfirmedStored,
   notes,
   parent,
@@ -19,7 +18,9 @@ import {
   refs,
   ro,
   seen,
+  settableAuthor,
   spec,
+  untestedAuthor,
   without,
   worldRef,
 } from "./build.js";
@@ -29,7 +30,6 @@ const G3 = ["-1", "0", "2"];
 const G4 = ["-1", "0", "1", "2"];
 const ALL = ["get", "list", "create", "update", "delete"] as const;
 
-const author = () => lockedAuthor(AUTHOR_UNTESTED);
 const world = () => ref("world");
 const image = (extra: Partial<FieldDef> = {}) =>
   ref("image", { note: "Reference to an image already uploaded on World Anvil.", ...extra });
@@ -84,7 +84,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       image: image({ requiredOnCreate: true }),
       description: assumedBb(),
       legend: spec("string"),
-      author: author(),
+      author: settableAuthor(),
       isDeleted: ro("boolean"),
       displayOnHomepage: spec("boolean"),
       views: ro("integer"),
@@ -123,7 +123,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       image: image(),
       group: ref("markergroup"),
       world: world(),
-      author: author(),
+      author: settableAuthor(),
     },
     quirks: [],
   }),
@@ -140,7 +140,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       map: ref("map", { requiredOnCreate: true }),
       activeOnLoad: spec("boolean"),
       position: spec("integer"),
-      author: author(),
+      author: lockingAuthor("marker group"),
     },
     quirks: [],
   }),
@@ -235,7 +235,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       pin: image(),
       shadow: image(),
       world: world(),
-      author: author(),
+      author: untestedAuthor(),
     },
     quirks: [
       "Listed without a parent (markertypes). A marker type that names a world follows that world's access level.",
@@ -265,7 +265,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       notesections: refs("notesection", { writable: false }),
       cover: image(),
       campaign: ref("campaign"),
-      author: author(),
+      author: settableAuthor(),
       // Seen in real responses (E1 types run): read-only until a live write.
       activeNoteId: seen("string"),
       coverSource: seen("string"),
@@ -293,7 +293,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       weight: spec("integer"),
       isSelected: spec("integer"),
       notes: refs("note", { writable: false }),
-      author: author(),
+      author: settableAuthor(),
       // Seen in real responses (E1 types run): read-only until a live write.
       editor: seen("string"),
     },
@@ -326,7 +326,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       session: ref("session"),
       article: ref("article"),
       world: world(),
-      author: author(),
+      author: settableAuthor(),
       // Seen in real responses (E1 types run): read-only until a live write.
       editor: seen("string"),
       metadata: seen("object"),
@@ -354,7 +354,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       world: ref("world", { requiredOnCreate: true }),
       identifier: spec("string"),
       blocks: refs("block", { writable: false }),
-      author: author(),
+      author: settableAuthor(),
     },
     quirks: [VISIBILITY_READ_ONLY, "Block folder IDs are numbers, not UUIDs (E1 types run)."],
   }),
@@ -378,7 +378,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       jsondata: spec("string"),
       isShared: spec("boolean"),
       isSRD: spec("boolean"),
-      author: author(),
+      author: untestedAuthor(),
     },
     quirks: [],
   }),
@@ -400,7 +400,7 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
         kindConfirmed: false,
         note: "The canvas content (shapes, pages, settings) as a JSON object. Required on create (422 without it). Returned at granularities 0 and 2, not at -1. An empty {} comes back empty.",
       }),
-      author: author(),
+      author: settableAuthor(),
     },
     quirks: [
       "No isDraft: ignored on create (E1 types run, second pass); not set.",
@@ -420,8 +420,8 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       ...without(COMMON, "isDraft"),
       title: spec("string", { requiredOnCreate: true }),
       world: ref("world", { requiredOnCreate: true }),
+      author: settableAuthor(),
       // Seen in real responses (E1 types run): read-only until a live write.
-      author: seen("ref", { refType: "user" }),
       description: seen("string", { bbcode: true }),
       almanac: seen("ref"),
     },

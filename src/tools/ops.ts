@@ -55,7 +55,9 @@ export const links = z
   );
 export const data = z
   .record(z.string(), z.unknown())
-  .describe('Fields to send. Link other elements as {"id": "..."} objects.');
+  .describe(
+    'Fields to send. Link other elements as {"id": "..."} objects. "author" takes a username (the world\'s owner or a co-author), only when the user explicitly asks.',
+  );
 export const articleFields = z
   .record(z.string(), z.unknown())
   .optional()

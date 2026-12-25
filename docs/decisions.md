@@ -211,7 +211,8 @@ One line per decision: date, decision, reason. Newest at the bottom.
 | 2026-12-25 | Codex is accepted by default, with `WA_OAUTH_CODEX` to refuse it; default `false` when metadata documents are off (`WA_OAUTH_CIMD_HOSTS=none`) | Owner's approval of the J plan; the passphrase is still required, and an owner who turned published identities off keeps that choice |
 | 2026-12-25 | Version 1.5.0: stage J | Stage J brief |
 | 2026-12-25 | An article's author can be changed, to the world's owner or a listed co-author only, by username or ID | Owner's request: hand articles over to a writer. The live run showed that World Anvil accepts any user of the site, so the check is ours |
-| 2026-12-25 | A secret's author stays read-only | In the live run, a secret given to another user answered 403 to the world's owner for every read, change and give-back: it cannot be undone through the API |
-| 2026-12-25 | The author of the other types stays read-only, untested | Testing one may leave an element that only the site can delete; it needs the owner's go |
+| 2026-12-25 | The author of a secret and of a marker group stays read-only | In the live runs, once given to another user, they answered 403 to the world's owner: it cannot be undone through the API |
+| 2026-12-25 | The author of ten other types can be changed (timeline, history, map, layer, notebook, notesection, note, blockfolder, canvas, chronicle) | Owner's request; each was changed, read back and changed back in a live run |
+| 2026-12-25 | A block's author and an image's owner stay read-only, untested | No block template to create a block with, and no test image can be created |
 | 2026-12-25 | A restore never changes the author | The author decides who may edit; a restore brings content back, not rights |
 | 2026-12-25 | Version 1.6.0: stage K | Owner's approval of the K plan |

@@ -1,5 +1,6 @@
 /** Changing an article's author (stage K). Offline; every value is invented. */
 import { describe, expect, it } from "vitest";
+import { REGISTRY } from "../src/registry/index.js";
 import { seedData } from "./helpers/fake-wa.js";
 import { connect, untrustedJson } from "./helpers/setup.js";
 
@@ -175,21 +176,50 @@ describe("author in a batch", () => {
   });
 });
 
-describe("other authors stay read-only", () => {
-  it("refuses a secret's author with the reason, and an untested type's", async () => {
+describe("the author of the other types", () => {
+  const TYPES = ["map", "layer", "timeline", "history", "notebook", "notesection", "note"];
+  const MORE = ["blockfolder", "canvas", "chronicle"];
+
+  it("is writable exactly where a live run changed it and changed it back", () => {
+    const writable = Object.values(REGISTRY)
+      .filter((t) => t.fields.author && t.fields.author.writable !== false)
+      .map((t) => t.name)
+      .sort();
+    expect(writable).toEqual(["article", ...TYPES, ...MORE].sort());
+  });
+
+  it("is changed with the generic tools, under the same rule", async () => {
     const { call, fake } = await open();
-    const secret = await call("wa_create", {
-      type: "secret",
-      data: { title: "S", world: { id: WORLD }, author: { id: WRITER.id } },
-    });
-    expect(secret.isError).toBe(true);
-    expect(secret.text).toMatch(/can no longer be read, changed, given back or deleted/);
-    const timeline = await call("wa_create", {
+    const made = await call("wa_create", {
       type: "timeline",
-      data: { title: "T", world: { id: WORLD }, author: { id: WRITER.id } },
+      data: { title: "T", world: { id: WORLD }, author: "Fake-Writer" },
     });
-    expect(timeline.isError).toBe(true);
-    expect(timeline.text).toMatch(/no live test has changed/);
+    expect(made.isError, made.text).toBe(false);
+    expect(sent(fake.calls, "PUT")[0]!.body).toMatchObject({ author: { id: WRITER.id } });
+    // A note has no world of its own: its members are those of its notebook's world.
+    await call("wa_get", { type: "note", id: "note-edit-0001" });
+    const note = { type: "note", id: "note-edit-0001" };
+    const no = await call("wa_update", { ...note, data: { author: "stranger" } });
+    expect(no.text).toMatch(/no member of this world/);
+    const yes = await call("wa_update", { ...note, data: { author: "Fake-Writer" } });
+    expect(yes.isError, yes.text).toBe(false);
+    expect(sent(fake.calls)[0]!.body).toEqual({ author: { id: WRITER.id } });
+  });
+
+  it("is refused, with the reason, where it locks the owner out or was never tested", async () => {
+    const { call, fake } = await open();
+    for (const [type, extra, why] of [
+      ["secret", {}, /can no longer be read, changed, given back or deleted/],
+      ["markergroup", { map: { id: "map-x" } }, /can no longer be read, changed/],
+      ["block", {}, /no live test has changed/],
+    ] as const) {
+      const r = await call("wa_create", {
+        type,
+        data: { title: "S", world: { id: WORLD }, author: "Fake-Writer", ...extra },
+      });
+      expect(r.isError).toBe(true);
+      expect(r.text).toMatch(why);
+    }
     expect(sent(fake.calls, "PUT")).toHaveLength(0);
   });
 });
