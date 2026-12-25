@@ -250,7 +250,6 @@ export const LINK_TARGETS: Readonly<Record<string, Readonly<Record<string, reado
     discoverer: ["person"],
     ethnicities: ["ethnicity"],
     locations: ["location"],
-    majorReligions: ["organization"],
     materials: ["material"],
     myths: ["myth"],
     parents: ["species"],

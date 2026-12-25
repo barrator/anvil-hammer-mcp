@@ -10,73 +10,73 @@ Templates: condition (20 fields), document (24 fields), ethnicity (37 fields), f
 
 | Field | Label | Kind | Links to | Status | Access |
 | --- | --- | --- | --- | --- | --- |
-| `allowComments` |  | boolean |  | unverified, kind inferred | read-only |
-| `allowContentCopy` |  | boolean |  | unverified, kind inferred | read-only |
-| `articleMetadata` |  | string |  | unverified, kind inferred | read-only |
+| `allowComments` |  | boolean |  | verified | read, write |
+| `allowContentCopy` |  | boolean |  | verified | read, write |
+| `articleMetadata` |  | string |  | verified | read, write |
 | `articleNext` |  | ref | article | unverified, kind inferred | read-only |
 | `articleParent` |  | ref | article | verified | read, write |
 | `articlePrevious` |  | ref | article | unverified, kind inferred | read-only |
 | `author` |  | ref | user | verified | read, write |
 | `authornotes` | Author Notes | text (BBCode) |  | verified | read, write |
-| `badge` |  | string |  | unverified, kind inferred | read-only |
-| `block` |  | ref | block | unverified, kind inferred | read-only |
+| `badge` |  | string |  | unverified | read-only |
+| `block` |  | ref | block | unverified, kind inferred | read, write |
 | `category` |  | ref | category | verified | read, write |
-| `commentPlaceholder` |  | string |  | unverified, kind inferred | read-only |
-| `communityUpdate` |  | boolean |  | unverified, kind inferred | read-only |
+| `commentPlaceholder` |  | string |  | verified | read, write |
+| `communityUpdate` |  | boolean |  | unverified | read-only |
 | `content` |  | text (BBCode) |  | verified | read, write |
 | `cover` |  | ref | image | verified | read, write |
-| `coverIsMap` |  | boolean |  | unverified, kind inferred | read-only |
-| `coverSource` |  | string |  | unverified, kind inferred | read-only |
+| `coverIsMap` |  | boolean |  | verified | read, write |
+| `coverSource` |  | string |  | unverified | read-only |
 | `creationDate` |  | date |  | verified | read-only |
 | `credits` |  | text (BBCode) |  | verified | read, write |
-| `cssClasses` |  | string |  | unverified, kind inferred | read-only |
+| `cssClasses` |  | string |  | verified | read, write |
 | `customArticleTemplate` |  | string |  | unverified, kind inferred | read-only |
 | `displayAuthor` |  | boolean |  | verified | read, write |
-| `displayChildrenUnder` |  | boolean |  | unverified, kind inferred | read-only |
-| `displayCss` |  | string |  | unverified, kind inferred | read-only |
-| `displaySheet` |  | boolean |  | unverified, kind inferred | read-only |
-| `displaySidebar` |  | boolean |  | unverified, kind inferred | read-only |
-| `displayTitle` |  | boolean |  | unverified, kind inferred | read-only |
-| `editor` |  | string |  | unverified, kind inferred | read-only |
+| `displayChildrenUnder` |  | boolean |  | verified | read, write |
+| `displayCss` |  | string |  | verified | read, write |
+| `displaySheet` |  | boolean |  | verified | read, write |
+| `displaySidebar` |  | boolean |  | verified | read, write |
+| `displayTitle` |  | boolean |  | verified | read, write |
+| `editor` |  | string |  | verified | read, write |
 | `editURL` |  | string |  | verified | read-only |
 | `entityClass` |  | string |  | verified | read-only |
 | `excerpt` |  | string |  | verified | read, write |
 | `folderId` |  | string |  | verified | read, write |
 | `footnotes` | Footnotes | text (BBCode) |  | verified | read, write |
 | `fullfooter` | Full Width Footer | text (BBCode) |  | verified | read, write |
-| `gallery` |  | string |  | unverified, kind inferred | read-only |
+| `gallery` |  | string |  | unverified | read-only |
 | `histories` |  | refs | history | unverified | read, write |
 | `history` | History | text (BBCode) |  | verified | read, write |
 | `icon` |  | string |  | verified | read, write |
 | `id` |  | string |  | verified | read-only |
-| `isAdultContent` |  | boolean |  | unverified, kind inferred | read-only |
+| `isAdultContent` |  | boolean |  | verified | read, write |
 | `isDraft` |  | boolean |  | verified | read, write |
 | `isEditable` |  | boolean |  | verified | read-only |
-| `isEmphasized` |  | boolean |  | unverified, kind inferred | read-only |
-| `isFeaturedArticle` |  | boolean |  | unverified, kind inferred | read-only |
-| `isLocked` |  | boolean |  | unverified, kind inferred | read-only |
+| `isEmphasized` |  | boolean |  | verified | read, write |
+| `isFeaturedArticle` |  | boolean |  | verified | read, write |
+| `isLocked` |  | boolean |  | verified | read, write |
 | `isWip` |  | boolean |  | verified | read, write |
 | `likes` |  | integer |  | unverified, kind inferred | read-only |
-| `metaDescription` |  | string |  | unverified, kind inferred | read-only |
-| `metaTitle` |  | string |  | unverified, kind inferred | read-only |
+| `metaDescription` |  | string |  | verified | read, write |
+| `metaTitle` |  | string |  | verified | read, write |
 | `notificationDate` |  | date |  | unverified, kind inferred | read-only |
-| `orgchart` |  | string |  | unverified, kind inferred | read-only |
-| `passcodecta` |  | string |  | unverified, kind inferred | read-only |
+| `orgchart` |  | string |  | unverified | read-only |
+| `passcodecta` |  | string |  | verified | read, write |
 | `position` |  | integer |  | verified | read, write |
-| `prompt` |  | string |  | unverified, kind inferred | read-only |
+| `prompt` |  | string |  | unverified | read-only |
 | `pronunciation` |  | string |  | verified | read, write |
 | `publicationDate` |  | date |  | verified | read, write |
 | `scrapbook` |  | text (BBCode) |  | verified | read, write |
 | `secrets` |  | refs | secret | unverified | read, write |
-| `seeded` |  | string |  | unverified, kind inferred | read-only |
-| `showInToc` |  | boolean |  | unverified, kind inferred | read-only |
-| `showSeeded` |  | boolean |  | unverified, kind inferred | read-only |
+| `seeded` |  | string |  | verified | read, write |
+| `showInToc` |  | boolean |  | verified | read, write |
+| `showSeeded` |  | boolean |  | verified | read, write |
 | `sidebarcontent` |  | text (BBCode) |  | verified | read, write |
 | `sidebarcontentbottom` | Sidebar Bottom | text (BBCode) |  | verified | read, write |
 | `sidepanelcontent` | Sidebar Panel Bottom | text (BBCode) |  | verified | read, write |
 | `sidepanelcontenttop` | Sidebar Panel Top | text (BBCode) |  | verified | read, write |
 | `slug` |  | string |  | verified | read-only |
-| `snippet` |  | string |  | unverified, kind inferred | read-only |
+| `snippet` |  | string |  | verified | read, write |
 | `state` |  | string |  | verified | read, write |
 | `subheading` |  | string |  | verified | read, write |
 | `subscribergroups` |  | refs | subscribergroup | verified | read, write |
@@ -86,9 +86,9 @@ Templates: condition (20 fields), document (24 fields), ethnicity (37 fields), f
 | `title` |  | string |  | verified | read, write |
 | `updateDate` |  | date |  | verified | read-only |
 | `url` |  | string |  | verified | read-only |
-| `userMetadata` |  | object |  | unverified, kind inferred | read-only |
+| `userMetadata` |  | object |  | verified | read, write |
 | `views` |  | integer |  | unverified, kind inferred | read-only |
-| `webhookUpdate` |  | boolean |  | unverified, kind inferred | read-only |
+| `webhookUpdate` |  | boolean |  | verified | read, write |
 | `wordcount` |  | integer |  | verified | read-only |
 | `world` |  | ref | world | verified | read, write |
 
@@ -205,7 +205,7 @@ Military formation template. Probed: unknown fields are refused.
 | `dateOfFoundingDate` |  | date |  | unverified, kind inferred | read-only |
 | `dissolutionDate` | Dissolution Date | string |  | verified | read, write |
 | `equipment` | Equipment | text (BBCode) |  | verified | read, write |
-| `flag` |  | ref | image | unverified, kind inferred | read-only |
+| `flag` |  | ref | image | verified | read, write |
 | `foundingDate` | Founding Date | string |  | verified | read, write |
 | `logistics` | Logistical Support | text (BBCode) |  | verified | read, write |
 | `loyalties` | Historical Loyalties | text (BBCode) |  | verified | read, write |
@@ -708,7 +708,7 @@ Person (character) template. Probed: unknown fields are refused.
 | `hair` | Hair | string |  | verified | read, write |
 | `height` | Height | string |  | verified | read, write |
 | `heldItems` |  | refs | article | unverified, kind inferred | read-only |
-| `hideRelationshipsSection` |  | boolean |  | unverified, kind inferred | read-only |
+| `hideRelationshipsSection` |  | boolean |  | verified | read, write |
 | `hobbies` | Pets & Hobbies | text (BBCode) |  | verified | read, write |
 | `holidays` | Holidays | text (BBCode) |  | verified | read, write |
 | `holysymbols` | Divine Symbols Sigils | text (BBCode) |  | verified | read, write |
@@ -762,7 +762,7 @@ Person (character) template. Probed: unknown fields are refused.
 | `savviesIneptitudes` | Savvies & Ineptitudes | text (BBCode) |  | verified | read, write |
 | `sex` | Sex | string |  | verified | read, write |
 | `sexuality` | Sexuality | text (BBCode) |  | verified | read, write |
-| `showFamilyTree` |  | boolean |  | unverified, kind inferred | read-only |
+| `showFamilyTree` |  | boolean |  | verified | read, write |
 | `skin` | Skin/Feathers/Fur Pigmentation | string |  | verified | read, write |
 | `socialAptitude` | Social Aptitude | text (BBCode) |  | verified | read, write |
 | `specialAbilities` | Special Abilities | text (BBCode) |  | verified | read, write |
@@ -1015,7 +1015,7 @@ Species template. Probed: unknown fields are refused.
 | `courtshipIdeals` | Courtship Ideals | text (BBCode) |  | verified | read, write |
 | `culture` | Culture & Cultural Heritage | text (BBCode) |  | verified | read, write |
 | `customs` | Common Customs, Traditions and Rituals | text (BBCode) |  | verified | read, write |
-| `datasheet` |  | ref | block | unverified, kind inferred | read-only |
+| `datasheet` |  | ref | block | unverified, kind inferred | read, write |
 | `diet` | Dietary Needs & Habits | text (BBCode) |  | verified | read, write |
 | `discoverer` |  | ref | article | verified | read, write |
 | `domestication` | Domestication | text (BBCode) |  | verified | read, write |
@@ -1024,23 +1024,23 @@ Species template. Probed: unknown fields are refused.
 | `ethnicities` |  | refs | article | unverified, kind inferred | read-only |
 | `etiquette` | Common Etiquette Rules | text (BBCode) |  | verified | read, write |
 | `facialCharacteristics` | Facial Characteristics | text (BBCode) |  | verified | read, write |
-| `firstnamesFemale` |  | text (BBCode) |  | unverified, kind inferred | read-only |
-| `firstnamesMale` |  | text (BBCode) |  | unverified, kind inferred | read-only |
+| `firstnamesFemale` |  | text (BBCode) |  | verified | read, write |
+| `firstnamesMale` |  | text (BBCode) |  | verified | read, write |
 | `genderIdeals` | Gender Ideals | text (BBCode) |  | verified | read, write |
 | `genetics` | Genetics & Reproduction | text (BBCode) |  | verified | read, write |
 | `geographicalOrigin` | Geographic Origin and Distribution | text (BBCode) |  | verified | read, write |
 | `growthrate` | Growth Rate & Stages | text (BBCode) |  | verified | read, write |
 | `historicalFigures` | Historical Figures | text (BBCode) |  | verified | read, write |
 | `interspeciesRelations` | Interspecies Relations and Assumptions | text (BBCode) |  | verified | read, write |
-| `isExtinct` |  | boolean |  | unverified, kind inferred | read-only |
-| `isIntelligent` |  | boolean |  | unverified, kind inferred | read-only |
-| `isSentient` |  | boolean |  | unverified, kind inferred | read-only |
+| `isExtinct` |  | boolean |  | verified | read, write |
+| `isIntelligent` |  | boolean |  | verified | read, write |
+| `isSentient` |  | boolean |  | verified | read, write |
 | `languages` | Major Language Groups and Dialects | text (BBCode) |  | verified | read, write |
-| `lastnames` |  | text (BBCode) |  | unverified, kind inferred | read-only |
+| `lastnames` |  | text (BBCode) |  | verified | read, write |
 | `lifespan` | Lifespan | string |  | verified | read, write |
 | `locations` |  | refs | article | unverified, kind inferred | read-only |
 | `majorOrganizations` | Major Organizations | text (BBCode) |  | verified | read, write |
-| `majorReligions` |  | text (BBCode) |  | unverified, kind inferred | read-only |
+| `majorReligions` |  | text (BBCode) |  | verified | read, write |
 | `materials` |  | refs | article | unverified, kind inferred | read-only |
 | `myths` |  | refs | article | unverified, kind inferred | read-only |
 | `mythsAndLegends` | Common Myths and Legends | text (BBCode) |  | verified | read, write |
@@ -1116,11 +1116,11 @@ Vehicle template. Probed: unknown fields are refused.
 | `beam` | Width | string |  | verified | read, write |
 | `cargocapacity` | Cargo & Passenger Capacity | string |  | verified | read, write |
 | `children` |  | refs | article | unverified, kind inferred | read-only |
-| `class` |  | string |  | unverified, kind inferred | read-only |
+| `class` |  | string |  | verified | read, write |
 | `communication` | Communication Tools & Systems | text (BBCode) |  | verified | read, write |
 | `compliment` | Complement / Crew | string |  | verified | read, write |
 | `crew` |  | refs | article | unverified, kind inferred | read-only |
-| `datasheet` |  | ref | block | unverified, kind inferred | read-only |
+| `datasheet` |  | ref | block | unverified, kind inferred | read, write |
 | `dateOfCreationDate` |  | date |  | unverified, kind inferred | read-only |
 | `dateOfDecommissionDate` |  | date |  | unverified, kind inferred | read-only |
 | `dateOfDestructionDate` |  | date |  | unverified, kind inferred | read-only |

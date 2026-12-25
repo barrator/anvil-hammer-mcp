@@ -185,7 +185,13 @@ describe("the author of the other types", () => {
       .filter((t) => t.fields.author && t.fields.author.writable !== false)
       .map((t) => t.name)
       .sort();
-    expect(writable).toEqual(["article", ...TYPES, ...MORE].sort());
+    expect(writable.filter((t) => !REGISTRY[t]!.fields.author!.risk)).toEqual(
+      ["article", ...TYPES, ...MORE].sort(),
+    );
+    // Allowed since stage L, with a risk the user is told about.
+    expect(writable.filter((t) => REGISTRY[t]!.fields.author!.risk)).toEqual(
+      expect.arrayContaining(["secret", "markergroup", "block"]),
+    );
   });
 
   it("is changed with the generic tools, under the same rule", async () => {
@@ -206,20 +212,28 @@ describe("the author of the other types", () => {
     expect(sent(fake.calls)[0]!.body).toEqual({ author: { id: WRITER.id } });
   });
 
-  it("is refused, with the reason, where it locks the owner out or was never tested", async () => {
+  it("is allowed, with the risk told, where it locks the owner out or was never tested", async () => {
     const { call, fake } = await open();
     for (const [type, extra, why] of [
-      ["secret", {}, /can no longer be read, changed, given back or deleted/],
-      ["markergroup", { map: { id: "map-x" } }, /can no longer be read, changed/],
+      ["secret", {}, /can no longer read, change, take back or delete it/],
+      ["markergroup", { map: { id: "map-x" } }, /can no longer read, change/],
       ["block", {}, /no live test has changed/],
     ] as const) {
-      const r = await call("wa_create", {
+      const risk = REGISTRY[type]!.fields.author!.risk;
+      expect(risk, type).toMatch(why);
+      if (type !== "secret") continue;
+      const args = {
         type,
         data: { title: "S", world: { id: WORLD }, author: "Fake-Writer", ...extra },
-      });
-      expect(r.isError).toBe(true);
+      };
+      const dry = await call("wa_create", { ...args, dry_run: true });
+      expect(dry.text).toContain("Risky: tell the user");
+      expect(dry.text).toMatch(why);
+      expect(sent(fake.calls, "PUT")).toHaveLength(0);
+      const r = await call("wa_create", args);
+      expect(r.isError, r.text).toBe(false);
       expect(r.text).toMatch(why);
+      expect(sent(fake.calls, "PUT")).toHaveLength(1);
     }
-    expect(sent(fake.calls, "PUT")).toHaveLength(0);
   });
 });

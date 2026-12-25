@@ -69,7 +69,8 @@ const article = (name: string, templateType = "article") =>
 function refValues(def: FieldDef): unknown[] {
   const id = def.refType === "article" || !def.refType ? ids.other : ids[def.refType];
   if (!id) return [];
-  return def.kind === "refs" || def.kind === "list" ? [[{ id }]] : [{ id }];
+  // Some links are stored as the bare ID (article.articleNext).
+  return def.kind === "refs" || def.kind === "list" ? [[{ id }]] : [{ id }, id];
 }
 
 async function testFields(label: string, t: Target, fields: Record<string, FieldDef>) {
@@ -133,7 +134,12 @@ describe("live read-only fields", () => {
           content: "MCP test note.",
         });
     if (ids.image && (await make("map", "map", { ...inWorld(), image: { id: ids.image } })))
-      await make("marker", "marker", { map: { id: ids.map }, geoX: 1, geoY: 1 });
+      await make("marker", "marker", {
+        ...inWorld(),
+        map: { id: ids.map },
+        geoX: 1,
+        geoY: 1,
+      });
     const tested = {
       plain: "article",
       "category-tested": "category",

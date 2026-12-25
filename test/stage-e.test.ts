@@ -288,10 +288,11 @@ describe("new world types", () => {
     const w = await call("wa_update", {
       type: "world",
       id: "world-edit-0003",
-      data: { displayMaps: false },
+      data: { accessCode: "other-code" },
     });
     expect(w.isError).toBe(true);
-    expect(w.text).toMatch(/displayMaps.*only been seen in read responses/s);
+    expect(w.text).toMatch(/accessCode/);
+    expect(w.text).not.toContain("invented-code-1234");
   });
 
   it("never shows a timeline event's rendered HTML", async () => {

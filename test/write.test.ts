@@ -129,17 +129,22 @@ describe("field validation", () => {
         template: "species",
         fields,
       });
-    for (const fields of [{ wingspan: "wide" }, { firstnamesMale: "Bor" }, { isExtinct: true }]) {
+    for (const fields of [{ wingspan: "wide" }, { children: [{ id: "article-edit-0001" }] }]) {
       const r = await species(fields);
       expect(r.isError, r.text).toBe(true);
     }
     expect(writes(fake.calls)).toHaveLength(0);
-    const ok = await species({ anatomy: "Four **legs**", lifespan: "80 years" });
+    const ok = await species({
+      anatomy: "Four **legs**",
+      lifespan: "80 years",
+      isExtinct: true,
+    });
     expect(ok.isError, ok.text).toBe(false);
     expect(ok.text).not.toContain("not probed yet");
     expect((writes(fake.calls)[0] as { body?: unknown }).body).toMatchObject({
       anatomy: "[p]Four [b]legs[/b][/p]",
       lifespan: "80 years",
+      isExtinct: true,
     });
   });
 
