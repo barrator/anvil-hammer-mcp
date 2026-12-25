@@ -504,6 +504,87 @@ describe("tokens", () => {
   });
 });
 
+/**
+ * OpenAI Codex, registered by hand with add-client (stage I). Replays what its
+ * published code does (codex-rs/rmcp-client): it reads the metadata, keeps the
+ * plain /callback only when responses carry `iss`, listens on a random
+ * loopback port, and has no secret.
+ */
+describe("OpenAI Codex as a pre-registered client", () => {
+  const CODEX = "fake-codex-client-0001";
+  const startCodex = () =>
+    start({
+      clientsJson: {
+        clients: [
+          {
+            client_id: CODEX,
+            client_name: "Codex",
+            redirect_uris: ["http://127.0.0.1/callback"],
+          },
+        ],
+      },
+    });
+
+  it("signs in on a random loopback port, calls a tool and renews its token", async () => {
+    const s = await startCodex();
+    const meta = (await (await s.get("/.well-known/oauth-authorization-server")).json()) as Record<
+      string,
+      unknown
+    >;
+    // Without these two, Codex would use /callback/<id> instead of the registered address.
+    expect(meta.authorization_response_iss_parameter_supported).toBe(true);
+    expect(meta.issuer).toBe(s.base);
+    expect(meta.token_endpoint_auth_methods_supported).toContain("none");
+
+    const { tokens, location } = await s.signIn(CODEX, "http://127.0.0.1:51789/callback", {
+      scope: (meta.scopes_supported as string[]).join(" "),
+    });
+    expect(`${location.origin}${location.pathname}`).toBe("http://127.0.0.1:51789/callback");
+    expect(location.searchParams.get("iss")).toBe(meta.issuer);
+    expect(location.searchParams.get("state")).toBe("fake-state-1");
+
+    const { client } = await s.mcpClient(tokens.access_token);
+    const r = await client.callTool({ name: "wa_list_worlds", arguments: {} });
+    expect(r.isError).not.toBe(true);
+    await client.close();
+
+    const renewed = await s.form("/token", {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+      client_id: CODEX,
+    });
+    expect(renewed.status).toBe(200);
+    // Registered by hand: no metadata document is fetched, so no new host is needed.
+    expect(s.cimd.calls).toHaveLength(0);
+  });
+
+  it("refuses any other path, and Codex's own published identity by default", async () => {
+    const s = await startCodex();
+    const p = pkce();
+    for (const extra of [
+      { client_id: CODEX, redirect_uri: "http://127.0.0.1:51789/callback/invented-id" },
+      {
+        client_id: "https://chatgpt.com/oauth/codex/client.json",
+        redirect_uri: "http://127.0.0.1:51789/callback",
+      },
+    ]) {
+      const a = await s.startAuthorize(authParams(s, p.challenge, extra));
+      expect(a.res.status).toBe(400);
+      expect(a.res.headers.get("location")).toBeNull();
+    }
+    expect(s.cimd.calls).toHaveLength(0);
+  });
+
+  it("marks every tool as reading or writing, so that Codex can ask before each write", async () => {
+    const s = await startCodex();
+    const { tokens } = await s.signIn(CODEX, "http://127.0.0.1:51789/callback");
+    const { client } = await s.mcpClient(tokens.access_token);
+    for (const t of (await client.listTools()).tools)
+      expect(typeof t.annotations?.readOnlyHint, t.name).toBe("boolean");
+    await client.close();
+  });
+});
+
 describe("MCP over HTTP", () => {
   it("lists the same tools as stdio and calls them with a valid token", async () => {
     const s = await start();
