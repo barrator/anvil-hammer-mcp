@@ -43,6 +43,8 @@ const patch = async (type: string, id: string, body: Json): Promise<string | und
     return (e as Error).message;
   }
 };
+/** The id of a reference, or undefined when it is empty or absent. */
+const refOf = (v: unknown) => (v && typeof v === "object" ? idOf(v as Json) : undefined);
 const track = (type: string, id: string) => {
   report.hide(id);
   created.push({ type, id });
@@ -102,7 +104,7 @@ describe("live authors", () => {
       granularity: "1",
     });
     const authors = Array.isArray(world.authors) ? world.authors : [];
-    report.quirks.otherIsAuthorOfTestWorld = authors.some((a) => idOf(a as Json) === other);
+    report.quirks.otherIsAuthorOfTestWorld = authors.some((a) => refOf(a) === other);
 
     const r = await s.call("wa_create_article", {
       world_id: s.testWorldId,
@@ -114,16 +116,13 @@ describe("live authors", () => {
     if (!id) return;
     track("article", id);
     await checkPrivateDraft(report, s.raw, "article", id);
-    const first = idOf((await read("article", id)).author as Json);
-    report.check(
-      "the new article's author is the world's owner",
-      first === idOf(world.owner as Json),
-    );
+    const first = refOf((await read("article", id)).author);
+    report.check("the new article's author is the world's owner", first === refOf(world.owner));
     if (!first || first === other) return report.check("two different authors", false);
 
     let error = await patch("article", id, { author: { id: other } });
     let after = await read("article", id);
-    const changed = idOf(after.author as Json) === other;
+    const changed = refOf(after.author) === other;
     report.check("author changed to the other user", changed, error);
     report.quirks.stillEditableAfterChange = after.isEditable;
     if (!changed) return;
@@ -131,11 +130,11 @@ describe("live authors", () => {
     error = await patch("article", id, { subheading: "edited by the owner" });
     after = await read("article", id);
     report.check("the owner can still edit it", after.subheading === "edited by the owner", error);
-    report.check("that edit keeps the other author", idOf(after.author as Json) === other);
+    report.check("that edit keeps the other author", refOf(after.author) === other);
 
     error = await patch("article", id, { author: { id: first } });
     after = await read("article", id);
-    report.check("author changed back", idOf(after.author as Json) === first, error);
+    report.check("author changed back", refOf(after.author) === first, error);
 
     // Findings, not failures: is the author's display stored, both ways?
     const shown: Record<string, unknown> = { before: after.displayAuthor };
@@ -164,7 +163,7 @@ describe("live authors", () => {
       const id = idOf(made);
       if (!id) return void (report.quirks.authorOnCreate = "no id returned");
       track("article", id);
-      const got = idOf((await read("article", id)).author as Json);
+      const got = refOf((await read("article", id)).author);
       report.quirks.authorOnCreate = got === other ? "stored" : "ignored";
     } catch (e) {
       report.quirks.authorOnCreate = (e as Error).message;
@@ -193,14 +192,14 @@ describe("live authors", () => {
         continue;
       }
       track(p.type, id);
-      const first = idOf((await read(p.type, id)).author as Json);
+      const first = refOf((await read(p.type, id)).author);
       let error = await patch(p.type, id, { author: { id: other } });
-      const got = idOf((await read(p.type, id)).author as Json);
+      const got = refOf((await read(p.type, id)).author);
       authorChange[p.type] = error ? "error" : got === other ? "stored" : "ignored";
       if (error) report.check(`${p.type}: the change was accepted`, false, error);
       if (got === other && first) {
         error = await patch(p.type, id, { author: { id: first } });
-        const back = idOf((await read(p.type, id)).author as Json);
+        const back = refOf((await read(p.type, id)).author);
         report.check(`${p.type}: author changed back`, back === first, error);
       }
     }
