@@ -4,6 +4,19 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-25
+
+OpenAI Codex connects with the server's address only.
+
+### Added
+
+- A hosted server accepts OpenAI Codex by its published identity: enter the address in the Codex app, sign in with the passphrase. No `client_id` and no command on the server. The server keeps a copy of that identity and fetches nothing, so its network access does not change. Only addresses on the user's own computer are accepted, and every other identity on that host stays refused.
+- `WA_OAUTH_CODEX` (default `true`): set `false` to refuse Codex. It defaults to `false` when `WA_OAUTH_CIMD_HOSTS` is `none`.
+
+### Changed
+
+- `docs/deployment.md` gives the Codex app's steps first. Clients registered with `add-client` keep working.
+
 ## [1.4.0] - 2026-12-25
 
 The last article templates of the editor, and how to connect OpenAI Codex.

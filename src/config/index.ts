@@ -70,7 +70,7 @@ function intVar(env: Env, name: string, min: number, fallback: number, max?: num
   return n;
 }
 
-function boolVar(env: Env, name: string, fallback = false): boolean {
+export function boolVar(env: Env, name: string, fallback = false): boolean {
   const raw = env[name]?.trim().toLowerCase();
   if (!raw) return fallback;
   if (raw === "false") return false;

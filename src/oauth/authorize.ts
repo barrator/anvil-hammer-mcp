@@ -35,7 +35,7 @@ export interface AuthorizeDeps {
   clients: ClientRegistry;
   grants: GrantStore;
   passphrase: PassphraseHash;
-  /** Redirect URIs accepted from metadata-document clients (Claude's by default). */
+  /** Redirect URIs accepted from metadata-document and built-in clients. */
   allowedRedirects: readonly string[];
   attempts: AttemptLimiter;
   requests: RateLimiter;
@@ -133,7 +133,7 @@ export function authorizeRouter(d: AuthorizeDeps): Router {
     const registered =
       isAllowedRedirectForm(requested) &&
       matchesAny(requested, client.redirect_uris) &&
-      (source !== "cimd" || matchesAny(requested, d.allowedRedirects));
+      (source === "preregistered" || matchesAny(requested, d.allowedRedirects));
     if (!registered) {
       d.log({ kind: "client_refused", ip, client: clientId, reason: "redirect_uri" });
       return page(

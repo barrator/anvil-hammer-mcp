@@ -80,8 +80,8 @@ describe("discovery", () => {
     expect((await s.get("/register", { method: "POST" })).status).toBe(404);
   });
 
-  it("does not advertise CIMD when no host is allowed", async () => {
-    const s = await start({ http: { cimdHosts: [] } });
+  it("does not advertise CIMD when no host is allowed and Codex is off", async () => {
+    const s = await start({ http: { cimdHosts: [], codex: false } });
     const m = (await (await s.get("/.well-known/oauth-authorization-server")).json()) as Record<
       string,
       unknown
@@ -558,21 +558,16 @@ describe("OpenAI Codex as a pre-registered client", () => {
     expect(s.cimd.calls).toHaveLength(0);
   });
 
-  it("refuses any other path, and Codex's own published identity by default", async () => {
+  it("refuses any other path", async () => {
     const s = await startCodex();
-    const p = pkce();
-    for (const extra of [
-      { client_id: CODEX, redirect_uri: "http://127.0.0.1:51789/callback/invented-id" },
-      {
-        client_id: "https://chatgpt.com/oauth/codex/client.json",
-        redirect_uri: "http://127.0.0.1:51789/callback",
-      },
-    ]) {
-      const a = await s.startAuthorize(authParams(s, p.challenge, extra));
-      expect(a.res.status).toBe(400);
-      expect(a.res.headers.get("location")).toBeNull();
-    }
-    expect(s.cimd.calls).toHaveLength(0);
+    const a = await s.startAuthorize(
+      authParams(s, pkce().challenge, {
+        client_id: CODEX,
+        redirect_uri: "http://127.0.0.1:51789/callback/invented-id",
+      }),
+    );
+    expect(a.res.status).toBe(400);
+    expect(a.res.headers.get("location")).toBeNull();
   });
 
   it("marks every tool as reading or writing, so that Codex can ask before each write", async () => {
@@ -582,6 +577,138 @@ describe("OpenAI Codex as a pre-registered client", () => {
     for (const t of (await client.listTools()).tools)
       expect(typeof t.annotations?.readOnlyHint, t.name).toBe("boolean");
     await client.close();
+  });
+});
+
+/**
+ * Codex given only the server's address (stage J), as its app does: with no
+ * client_id configured, it presents its published one when the metadata
+ * announces such documents, "none" and `iss`.
+ */
+describe("OpenAI Codex by its published identity", () => {
+  const CODEX_ID = "https://chatgpt.com/oauth/codex/client.json";
+
+  it("signs in from the address alone, calls a tool and renews, without fetching anything", async () => {
+    const s = await start();
+    // Discovery starts from the 401 of the MCP endpoint.
+    const denied = await s.get("/mcp", { method: "POST" });
+    expect(denied.status).toBe(401);
+    const prmUrl = /resource_metadata="([^"]+)"/.exec(
+      denied.headers.get("www-authenticate") ?? "",
+    )?.[1];
+    const prm = (await (await fetch(prmUrl ?? "")).json()) as {
+      authorization_servers: string[];
+      scopes_supported: string[];
+    };
+    expect(prm.authorization_servers).toEqual([s.base]);
+    const meta = (await (await s.get("/.well-known/oauth-authorization-server")).json()) as Record<
+      string,
+      unknown
+    >;
+    // The conditions under which Codex presents this client_id and the plain /callback.
+    expect(meta.client_id_metadata_document_supported).toBe(true);
+    expect(meta.token_endpoint_auth_methods_supported).toContain("none");
+    expect(meta.authorization_response_iss_parameter_supported).toBe(true);
+    expect(meta.issuer).toBe(s.base);
+
+    for (const host of ["127.0.0.1", "localhost"]) {
+      const redirect = `http://${host}:51789/callback`;
+      const { tokens, location } = await s.signIn(CODEX_ID, redirect, {
+        scope: prm.scopes_supported.join(" "),
+      });
+      expect(`${location.origin}${location.pathname}`).toBe(redirect);
+      expect(location.searchParams.get("iss")).toBe(s.base);
+      const { client } = await s.mcpClient(tokens.access_token);
+      const r = await client.callTool({ name: "wa_list_worlds", arguments: {} });
+      expect(r.isError).not.toBe(true);
+      await client.close();
+      const renewed = await s.form("/token", {
+        grant_type: "refresh_token",
+        refresh_token: tokens.refresh_token,
+        client_id: CODEX_ID,
+      });
+      expect(renewed.status).toBe(200);
+    }
+    expect(s.cimd.calls).toHaveLength(0);
+  });
+
+  it("shows the name, the local address and the warning on the passphrase page", async () => {
+    const s = await start();
+    const a = await s.startAuthorize(
+      authParams(s, pkce().challenge, {
+        client_id: CODEX_ID,
+        redirect_uri: "http://127.0.0.1:51789/callback",
+      }),
+    );
+    expect(a.res.status).toBe(200);
+    expect(a.html).toContain("OpenAI Codex");
+    expect(a.html).toContain("known to this server");
+    expect(a.html).toContain("Local application.");
+  });
+
+  it("refuses lookalike identities and every other return address", async () => {
+    const s = await start();
+    const loopback = "http://127.0.0.1:51789/callback";
+    for (const [client_id, redirect_uri] of [
+      ["https://chatgpt.com/oauth/codex/invented-id/client.json", loopback],
+      ["https://chatgpt.com/oauth/other/client.json", loopback],
+      [`${CODEX_ID}?x=1`, loopback],
+      [`${CODEX_ID}/`, loopback],
+      ["https://chatgpt.com:443/oauth/codex/client.json", loopback],
+      ["https://CHATGPT.com/oauth/codex/client.json", loopback],
+      ["http://chatgpt.com/oauth/codex/client.json", loopback],
+      ["https://chatgpt.com.example.test/oauth/codex/client.json", loopback],
+      [CODEX_ID, "http://127.0.0.1:51789/callback/invented-id"],
+      [CODEX_ID, "https://chatgpt.com/callback"],
+      [CODEX_ID, CIMD_REDIRECT],
+    ] as const) {
+      const a = await s.startAuthorize(
+        authParams(s, pkce().challenge, { client_id, redirect_uri }),
+      );
+      expect(a.res.status, `${client_id} ${redirect_uri}`).toBe(400);
+      expect(a.res.headers.get("location")).toBeNull();
+    }
+    expect(s.cimd.calls).toHaveLength(0);
+  });
+
+  it("follows the owner's list of redirect URIs", async () => {
+    const s = await start({ http: { redirectUris: [CIMD_REDIRECT] } });
+    const a = await s.startAuthorize(
+      authParams(s, pkce().challenge, {
+        client_id: CODEX_ID,
+        redirect_uri: "http://127.0.0.1:51789/callback",
+      }),
+    );
+    expect(a.res.status).toBe(400);
+  });
+
+  it("switched off, refuses Codex, stops renewing its sign-ins and leaves Claude alone", async () => {
+    const on = await start();
+    const { tokens } = await on.signIn(CODEX_ID, "http://127.0.0.1:51789/callback");
+    const s = await start({ http: { codex: false }, oauthDir: on.http.oauthDir });
+    const a = await s.startAuthorize(
+      authParams(s, pkce().challenge, {
+        client_id: CODEX_ID,
+        redirect_uri: "http://127.0.0.1:51789/callback",
+      }),
+    );
+    expect(a.res.status).toBe(400);
+    const renewed = await s.form("/token", {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+      client_id: CODEX_ID,
+    });
+    expect(renewed.ok).toBe(false);
+    expect(s.cimd.calls).toHaveLength(0);
+    expect((await s.signIn()).tokens.access_token).toMatch(/^at_/);
+  });
+
+  it("works with metadata documents off: Codex is announced, other documents stay refused", async () => {
+    const s = await start({ http: { cimdHosts: [] } });
+    const { tokens } = await s.signIn(CODEX_ID, "http://127.0.0.1:51789/callback");
+    expect(tokens.access_token).toMatch(/^at_/);
+    const a = await s.startAuthorize(authParams(s, pkce().challenge));
+    expect(a.res.status).toBe(400);
   });
 });
 

@@ -421,6 +421,7 @@ describe("hosted configuration", () => {
       WA_PASSPHRASE_FILE: "/run/secrets/x",
     });
     expect(c.cimdHosts).toEqual(["claude.ai"]);
+    expect(c.codex).toBe(true);
     expect(c.redirectUris).toContain("https://claude.ai/api/mcp/auth_callback");
     expect(c.port).toBe(8080);
     expect(c.trustedProxies).toEqual([]);
@@ -430,6 +431,7 @@ describe("hosted configuration", () => {
       WA_OAUTH_CIMD_HOSTS: "none",
     });
     expect(off.cimdHosts).toEqual([]);
+    expect(off.codex).toBe(false);
     expect(() =>
       loadHttpConfig({
         WA_PUBLIC_URL: "https://wa.example.test",
@@ -444,6 +446,20 @@ describe("hosted configuration", () => {
         WA_OAUTH_REDIRECT_URIS: "http://evil.example/cb",
       }),
     ).toThrow(ConfigError);
+  });
+
+  it("accepts Codex by default, with an explicit switch", () => {
+    const codex = (v: string, hosts?: string) =>
+      loadHttpConfig({
+        WA_PUBLIC_URL: "https://wa.example.test",
+        WA_PASSPHRASE_FILE: "/x",
+        WA_OAUTH_CODEX: v,
+        WA_OAUTH_CIMD_HOSTS: hosts,
+      }).codex;
+    expect(codex("")).toBe(true);
+    expect(codex("false")).toBe(false);
+    expect(codex("true", "none")).toBe(true);
+    expect(() => codex("maybe")).toThrow(ConfigError);
   });
 });
 

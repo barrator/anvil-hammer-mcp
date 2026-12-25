@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { isIP } from "node:net";
 import { isAbsolute, join, resolve } from "node:path";
 import { ConfigError } from "../config/errors.js";
+import { boolVar } from "../config/index.js";
 import { SERVER_NAME } from "../constants.js";
 import {
   DEFAULT_REDIRECT_URIS,
@@ -29,7 +30,9 @@ export interface HttpConfig {
   logRetentionDays: number;
   /** Hosts whose client metadata documents are accepted; empty disables CIMD. */
   cimdHosts: string[];
-  /** Redirect URIs accepted from metadata-document clients. */
+  /** Accept OpenAI Codex by its published client_id, without fetching anything. */
+  codex: boolean;
+  /** Redirect URIs accepted from metadata-document and built-in clients. */
   redirectUris: string[];
   /** Addresses whose X-Forwarded-For header is trusted (the gateway). */
   trustedProxies: string[];
@@ -123,6 +126,7 @@ export function loadHttpConfig(env: Env = process.env): HttpConfig {
     logDir: dir("WA_LOG_DIR", join(base, "logs")),
     logRetentionDays: intVar(env, "WA_LOG_RETENTION_DAYS", 1, 3650, DEFAULT_LOG_RETENTION_DAYS),
     cimdHosts,
+    codex: boolVar(env, "WA_OAUTH_CODEX", cimdHosts.length > 0),
     redirectUris,
     trustedProxies,
   };
