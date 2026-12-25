@@ -8,6 +8,7 @@
  *
  *   WA_APP_KEY_FILE=/path/app-key WA_AUTH_TOKEN_FILE=/path/auth-token npm run test:live:world-settings
  *
+ * WA_LIVE_FIELDS=a,b limits the settings tested (then also those already writable).
  * Writes live-world-settings-report.json (gitignored): field names, results and shapes only.
  */
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -48,10 +49,17 @@ const VALUES: Record<string, unknown[]> = {
   displayPanelCss: ["/* mcp test */"],
   webhookGlobal: ["https://example.invalid/mcp-test"],
   rpgsystems: [[]],
+  // Refused or changed as free text in the first run: a year, a number, a version.
+  timeCurrentYear: ["1250"],
+  weight: ["7"],
+  displayBootstrapVersion: ["4", "5", "3"],
 };
 const SNAPSHOT = resolve("live-test-world-snapshot.json");
+const only = process.env.WA_LIVE_FIELDS?.split(",");
+/** Set by World Anvil itself, or a counter: skipped even when named. */
 const FIELDS = Object.entries(REGISTRY.world!.fields)
-  .filter(([f, d]) => d.writeRefusal && !d.hidden && !NOT_SETTINGS.has(f))
+  .filter(([f, d]) => (only ? only.includes(f) : d.writeRefusal && !d.hidden))
+  .filter(([f]) => !NOT_SETTINGS.has(f))
   .map(([f]) => f)
   .filter((f) => !NEVER_TESTED_WORLD_FIELDS.has(f));
 
