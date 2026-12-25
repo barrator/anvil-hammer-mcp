@@ -6,6 +6,8 @@
  * (test:live:fields, test:live:links, test:live:world-settings).
  */
 import { ignoredWhenSent } from "./build.js";
+import { LINK_TARGETS } from "./link-targets.js";
+import { COMPUTED_LISTS, LIVE_LINKS } from "./live-links.js";
 import type { FieldDef } from "./types.js";
 
 export interface LiveWrites {
@@ -152,6 +154,14 @@ export const LIVE_WRITES: Readonly<Record<string, LiveWrites>> = {
       "allowComments",
       "allowContentCopy",
       ["articleMetadata", technical],
+      [
+        "articleNext",
+        { kind: "string", refType: undefined, note: "The ID of an article, as text." },
+      ],
+      [
+        "articlePrevious",
+        { kind: "string", refType: undefined, note: "The ID of an article, as text." },
+      ],
       "commentPlaceholder",
       "coverIsMap",
       "cssClasses",
@@ -231,6 +241,17 @@ export const LIVE_WRITES: Readonly<Record<string, LiveWrites>> = {
       ["metadata", technical],
     ],
   },
+  marker: {
+    stored: [
+      "geoZ",
+      ["isDeleted", { risk: "may take the marker off its map, as if it were deleted." }],
+      "type",
+    ],
+    untested: [
+      ["labelDesign", {}],
+      ["lineStyle", {}],
+    ],
+  },
   image: { stored: [], untested: [["character", { refType: "article" }]] },
 };
 
@@ -252,6 +273,45 @@ export const LIVE_TEMPLATE_WRITES: Readonly<Record<string, LiveWrites>> = {
   },
   vehicle: { stored: ["class"], untested: [["datasheet", {}]] },
 };
+
+const articles = (names: readonly string[] | undefined) =>
+  names?.length ? `${names.join(" or ")} articles` : "articles";
+
+/** Apply a template's live link results: which lists can be written, and what fills the others. */
+export function applyLiveLinks(
+  template: string,
+  fields: Record<string, FieldDef>,
+): Record<string, FieldDef> {
+  const out = { ...fields };
+  const field = (f: string): FieldDef => {
+    const d = fields[f];
+    if (!d) throw new Error(`Live link ${template}.${f} is not in the registry.`);
+    return { ...d };
+  };
+  for (const [f, other] of Object.entries(LIVE_LINKS[template] ?? {})) {
+    const d = field(f);
+    delete d.writable;
+    delete d.writeRefusal;
+    delete d.computed;
+    out[f] = {
+      ...d,
+      status: "verified",
+      kindConfirmed: true,
+      note:
+        `Links to ${articles(LINK_TARGETS[template]?.[f])}. The list sent replaces the whole list; [] empties it.` +
+        (other
+          ? ` World Anvil also updates "${other}" on each linked article: set the link on one side only.`
+          : ""),
+    };
+  }
+  for (const [f, sources] of Object.entries(COMPUTED_LISTS[template] ?? {})) {
+    const why = sources.length
+      ? `World Anvil fills this list from the linked articles: set ${sources.join(" or ")} on each of them instead`
+      : "World Anvil fills this list by itself and refuses a value sent (stage L live run)";
+    out[f] = { ...field(f), writable: false, writeRefusal: `${why}.`, note: `Read only: ${why}.` };
+  }
+  return out;
+}
 
 /** Apply a type's (or a template's) live writes to its fields. A name the registry lacks is a mistake. */
 export function applyLiveWrites(
@@ -280,7 +340,7 @@ export function applyLiveWrites(
     out[f] = {
       ...base(f),
       ...extra,
-      note: "Never tested by a live write: check in the result that World Anvil stored it.",
+      note: "No live write has shown it stored yet: check the result.",
     };
   for (const f of w.ignored ?? []) {
     const d = base(f);

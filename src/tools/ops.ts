@@ -51,7 +51,7 @@ export const links = z
   .record(z.string(), linkValue)
   .optional()
   .describe(
-    'Links to other elements of the same world by ID, e.g. {"organization": "<id>"} or {"organizations": ["<id>", "<id>"]}. A list replaces the whole list; [] empties it.',
+    'Links to other elements of the same world by ID, e.g. {"organization": "<id>"} or {"religions": ["<id>", "<id>"]}. A list replaces the whole list; [] empties it.',
   );
 export const data = z
   .record(z.string(), z.unknown())

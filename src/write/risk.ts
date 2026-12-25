@@ -18,9 +18,10 @@ export function risksOf(def: TypeDef, template: string | undefined, body: Json):
   });
 }
 
-/** Every risky field by type, for the tools' descriptions. */
-export function riskyFields(): string {
+/** Every risky field by type (or of one type), for the tools' descriptions. */
+export function riskyFields(type?: string): string {
   return Object.values(REGISTRY)
+    .filter((t) => t.verbs.includes("update") && (!type || t.name === type))
     .map((t) => {
       const names = Object.keys(t.fields).filter((k) => t.fields[k]?.risk);
       return names.length ? `${t.name} (${names.join(", ")})` : "";

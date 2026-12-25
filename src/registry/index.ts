@@ -14,7 +14,12 @@ import {
   without,
   worldRef,
 } from "./build.js";
-import { LIVE_TEMPLATE_WRITES, LIVE_WRITES, applyLiveWrites } from "./live-writes.js";
+import {
+  LIVE_TEMPLATE_WRITES,
+  LIVE_WRITES,
+  applyLiveLinks,
+  applyLiveWrites,
+} from "./live-writes.js";
 import { LIVE_OBSERVED, type ObservedKind } from "./observed.js";
 import { SPEC_TYPES } from "./spec-types.js";
 import { GENERIC_LABELS } from "./labels.js";
@@ -691,7 +696,10 @@ function withLiveWrites(reg: Record<string, TypeDef>): Record<string, TypeDef> {
                   t,
                   {
                     ...tpl,
-                    fields: applyLiveWrites(`${name}.${t}`, tpl.fields, LIVE_TEMPLATE_WRITES[t]),
+                    fields: applyLiveLinks(
+                      t,
+                      applyLiveWrites(`${name}.${t}`, tpl.fields, LIVE_TEMPLATE_WRITES[t]),
+                    ),
                   },
                 ]),
               ),

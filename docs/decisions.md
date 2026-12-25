@@ -216,3 +216,9 @@ One line per decision: date, decision, reason. Newest at the bottom.
 | 2026-12-25 | A block's author and an image's owner stay read-only, untested | No block template to create a block with, and no test image can be created |
 | 2026-12-25 | A restore never changes the author | The author decides who may edit; a restore brings content back, not rights |
 | 2026-12-25 | Version 1.6.0: stage K | Owner's approval of the K plan |
+| 2026-12-25 | Risky actions are allowed: the server describes the risk and the assistant asks in the conversation. No refusal, no one-time code, no in-app question | Owner's rule: the server must be as useful as possible, and the owner decides. The code and the in-app question were written first and removed at the owner's request. It is an instruction to the assistant, not a lock |
+| 2026-12-25 | Every read-only field was written, read back and put back in the test world; those stored are open, the others keep the reason seen | Owner's request: write everything the API allows |
+| 2026-12-25 | The harness may change the test world's own settings, for `test:live:world-settings` only: named settings, snapshot on disk first, put back one by one | Owner's approval; no other way to know which settings are stored |
+| 2026-12-25 | A world's owner, co-owners and access code stay locked and are never tested | Owner's rule on roles; the access code is a secret |
+| 2026-12-25 | A restore leaves out links to elements that no longer exist | With many more links writable, one deleted element would otherwise block a whole restore |
+| 2026-12-25 | Version 1.7.0: stage L | Owner's approval of the L plan |

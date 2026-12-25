@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOT_YET_WRITABLE } from "../src/registry/build.js";
+import { COMPUTED_LISTS, LIVE_LINKS } from "../src/registry/live-links.js";
 import { LIVE_TEMPLATE_WRITES, LIVE_WRITES } from "../src/registry/live-writes.js";
 import { REGISTRY, scopeOf } from "../src/registry/index.js";
 import { LIVE_OBSERVED } from "../src/registry/observed.js";
@@ -269,7 +270,6 @@ describe("registry", () => {
   it("keeps read-only, with a reason, the fields no live write stored", () => {
     const expected: Record<string, string[]> = {
       category: ["parsedDescription", "systemMeta", "views"],
-      marker: ["geoZ", "isDeleted", "labelDesign", "lineStyle", "type"],
       article: ["orgchart", "gallery", "timeline", "views"],
       notebook: ["coverSource"],
       chronicle: ["almanac"],
@@ -377,7 +377,8 @@ describe("registry", () => {
       const w = LIVE_TEMPLATE_WRITES[name];
       return (
         w?.stored.some((e) => (typeof e === "string" ? e : e[0]) === k) ||
-        w?.untested?.some(([u]) => u === k)
+        w?.untested?.some(([u]) => u === k) ||
+        k in (LIVE_LINKS[name] ?? {})
       );
     };
     // The five of stages B and E1, the 13 of the stage H probe and the 6 of stage I.
@@ -386,7 +387,10 @@ describe("registry", () => {
       const t = templates[name]!;
       expect(t.probed, name).toBe(true);
       const probed = Object.entries(t.fields).filter(([k, d]) => !readOnly(d) && !opened(name, k));
-      expect(probed.map(([k]) => k).sort(), name).toEqual([...probe[name]!.fields].sort());
+      expect(probed.map(([k]) => k).sort(), name).toEqual(
+        // Lists World Anvil fills by itself: seen, but refused on write (stage L).
+        probe[name]!.fields.filter((k) => !(k in (COMPUTED_LISTS[name] ?? {}))).sort(),
+      );
       for (const [f, d] of probed) {
         expect(d.status, `${name}.${f}`).toBe("verified");
         expect(d.kindConfirmed, `${name}.${f}`).toBe(f in probe[name]!.kinds ? true : false);
@@ -405,8 +409,7 @@ describe("registry", () => {
     });
     expect(templates.organization!.fields.type).toMatchObject({ refType: "internal" });
     // Location (E1 types run): settlement's fields, plus the lists of links the stage H and I
-    // probes saw on a location (read-only); history stays generic. children is writable on a
-    // settlement only.
+    // probes saw on a location; history stays generic.
     const locationLists = [
       "additionalRulers",
       "conflicts",
@@ -431,7 +434,8 @@ describe("registry", () => {
       ].sort(),
     );
     for (const k of locationLists) {
-      expect(templates.location!.fields[k], k).toMatchObject({ kind: "refs", writable: false });
+      expect(templates.location!.fields[k], k).toMatchObject({ kind: "refs" });
+      expect(templates.location!.fields[k]!.writable !== false, k).toBe(k in LIVE_LINKS.location!);
     }
     expect(templates.location!.fields).not.toHaveProperty("history");
     // Inverse relations seen on hand-made articles: unverified, read-only, refused with the reason.
@@ -441,14 +445,13 @@ describe("registry", () => {
       ["settlement", "includedOrganizations"],
       ["location", "includedOrganizations"],
       ["location", "children"],
-      ["species", "children"],
     ] as const)
       expect(templates[t]!.fields[f], `${t}.${f}`).toMatchObject({
         kind: "refs",
         status: "unverified",
         writable: false,
         writeRefusal: expect.stringMatching(
-          /computed by World Anvil from the links of other articles/,
+          /fills this list from the linked articles: set (person|organization|settlement)\./,
         ),
       });
     // A location may list the organizations linked to it (stage H probe); claiming a capital is a settlement's.

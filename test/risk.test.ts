@@ -42,6 +42,10 @@ describe("risky fields", () => {
       expect(d, name).toMatch(/world \([^)]*displayJs/);
       expect(d, name).toMatch(/secret \(author\)/);
     }
+    for (const name of ["wa_create_article", "wa_update_article"])
+      expect(tools.find((t) => t.name === name)!.description, name).toMatch(
+        /article \([^)]*displayCss/,
+      );
     const r = await call("wa_describe", { type: "world" });
     expect(r.text).toContain("loads code on every page of the world");
   });
@@ -88,5 +92,44 @@ describe("restore with a link to an element deleted since", () => {
     expect(r.isError, r.text).toBe(false);
     expect(r.text).toMatch(/Not restored: 1 link\(s\) in organization/);
     expect(patches(fake.calls).at(-1)).toMatchObject({ body: { nickname: "Original nickname" } });
+  });
+});
+
+describe("lists of links between articles", () => {
+  it("are written as references, replaced and emptied, and say what World Anvil changes", async () => {
+    const { call, fake } = await connect();
+    const id = "article-edit-0001";
+    await call("wa_get", { type: "article", id });
+    const f = REGISTRY.article!.templates!.person!.fields;
+    expect(f.religions!.note).toMatch(/replaces the whole list.*also updates "deities"/s);
+    const set = await call("wa_update_article", {
+      id,
+      template: "person",
+      links: { religions: ["article-edit-0002"] },
+    });
+    expect(set.isError, set.text).toBe(false);
+    expect(patches(fake.calls).at(-1)).toMatchObject({
+      body: { religions: [{ id: "article-edit-0002" }] },
+    });
+    const none = await call("wa_update_article", {
+      id,
+      template: "person",
+      links: { religions: [] },
+    });
+    expect(none.isError, none.text).toBe(false);
+    expect(patches(fake.calls).at(-1)).toMatchObject({ body: { religions: [] } });
+  });
+
+  it("still have to stay in the same world", async () => {
+    const { call, fake } = await connect();
+    const id = "article-edit-0001";
+    await call("wa_get", { type: "article", id });
+    const r = await call("wa_update_article", {
+      id,
+      template: "person",
+      links: { religions: ["article-open-0001"] },
+    });
+    expect(r.isError).toBe(true);
+    expect(patches(fake.calls)).toHaveLength(0);
   });
 });

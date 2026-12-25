@@ -636,6 +636,9 @@ export async function createElement(
   // Texts copied from a model are its BBCode, as it is: never converted.
   let body = { ...text.body, ...(fromModel?.text ?? {}) };
   validated.warnings.push(...text.warnings);
+  // World Anvil takes every template in lowercase but this one (422 otherwise, stage L).
+  if (def.name === "article" && template?.toLowerCase() === "militaryconflict")
+    body.templateType = "militaryConflict";
 
   // Which world? Its own reference, else a parent in the body.
   let worldId = refId(body.world);

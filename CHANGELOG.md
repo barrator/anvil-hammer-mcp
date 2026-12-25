@@ -4,6 +4,28 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-25
+
+Almost everything World Anvil lets the API change can now be changed.
+
+### Added
+
+- Lists of links between articles (a condition's `people`, an organization's `founders`, a person's `religions`…) can be written, 126 in all. A list replaces the whole list, `[]` empties it. World Anvil updates the article at the other end by itself: `wa_describe` and `docs/templates.md` name the field that changes there.
+- A world's settings: display options, home page and footer texts, side of each panel, themes and foundations, calendar names, style sheets, scripts, tracking code, webhook…
+- Article options (table of contents, comments, side panel, title, sheet, page style, metadata…), a category's `custom2` to `custom5`, covers and options, and fields of secrets, chronicles, notebooks, note sections, notes, formations, people, species and vehicles.
+- Risky fields are described wherever they can be written: the assistant is told to explain the risk and get your yes in the conversation. The server does not block them.
+
+### Changed
+
+- The author of a secret, a marker group or a block can be changed, as a risky field: the account may lose its access to the element.
+- When World Anvil computes a list or refuses a field, the refusal says why and, for a list, which field of the other article to set instead.
+- A restore leaves out links to elements that no longer exist, and says so, instead of refusing.
+- The dates World Anvil returns as objects are refused with the field to use instead.
+
+### Fixed
+
+- A military conflict can be created: World Anvil refused the spelling of the template sent until now.
+
 ## [1.6.0] - 2026-12-25
 
 The author of articles and of most other elements can be changed.
