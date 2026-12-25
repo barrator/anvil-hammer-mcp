@@ -7,9 +7,11 @@
  * for them; the coverage probe reports whether real values hold BBCode tags.
  */
 import {
+  AUTHOR_UNTESTED,
   COMMON,
   bb,
   ignoredWhenSent,
+  lockedAuthor,
   neverConfirmedStored,
   notes,
   parent,
@@ -27,7 +29,7 @@ const G3 = ["-1", "0", "2"];
 const G4 = ["-1", "0", "1", "2"];
 const ALL = ["get", "list", "create", "update", "delete"] as const;
 
-const author = () => ref("user", { writable: false });
+const author = () => lockedAuthor(AUTHOR_UNTESTED);
 const world = () => ref("world");
 const image = (extra: Partial<FieldDef> = {}) =>
   ref("image", { note: "Reference to an image already uploaded on World Anvil.", ...extra });

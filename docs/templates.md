@@ -16,7 +16,7 @@ Templates: condition (20 fields), document (24 fields), ethnicity (37 fields), f
 | `articleNext` |  | ref | article | unverified, kind inferred | read-only |
 | `articleParent` |  | ref | article | verified | read, write |
 | `articlePrevious` |  | ref | article | unverified, kind inferred | read-only |
-| `author` |  | ref | user | verified | read-only |
+| `author` |  | ref | user | verified | read, write |
 | `authornotes` | Author Notes | text (BBCode) |  | verified | read, write |
 | `badge` |  | string |  | unverified, kind inferred | read-only |
 | `block` |  | ref | block | unverified, kind inferred | read-only |
@@ -31,7 +31,7 @@ Templates: condition (20 fields), document (24 fields), ethnicity (37 fields), f
 | `credits` |  | text (BBCode) |  | verified | read, write |
 | `cssClasses` |  | string |  | unverified, kind inferred | read-only |
 | `customArticleTemplate` |  | string |  | unverified, kind inferred | read-only |
-| `displayAuthor` |  | boolean |  | unverified, kind inferred | read-only |
+| `displayAuthor` |  | boolean |  | verified | read, write |
 | `displayChildrenUnder` |  | boolean |  | unverified, kind inferred | read-only |
 | `displayCss` |  | string |  | unverified, kind inferred | read-only |
 | `displaySheet` |  | boolean |  | unverified, kind inferred | read-only |

@@ -285,7 +285,7 @@ describe("registry", () => {
         const f = REGISTRY.article!.fields[k]!;
         return f.writeRefusal === NOT_YET_WRITABLE;
       }),
-    ).toHaveLength(40);
+    ).toHaveLength(39);
     // Template fields (and ancestry, descendants: never on a plain article) stay out of the generic fields.
     for (const k of ["ancestry", "descendants", "motto", "demonym"])
       expect(REGISTRY.article!.fields, k).not.toHaveProperty(k);

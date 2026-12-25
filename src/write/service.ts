@@ -12,6 +12,7 @@ import type { TypeDef } from "../registry/types.js";
 import { refId } from "../resolver.js";
 import { type SessionState, normalizeUpdateDate } from "../session.js";
 import { type ToolContext, ToolError, currentTool, notFound } from "../tools/context.js";
+import { resolveAuthor } from "./author.js";
 import { type Backup, BackupError } from "./backups.js";
 import type { WriteCap } from "./cap.js";
 import {
@@ -234,6 +235,7 @@ async function checkReferences(
         `Refused: field "${ref.field}" links to "${ref.id}", but ${ref.unsupported}. Nothing was sent.`,
       );
     }
+    if (ref.type === "user") continue; // a member of the world, checked by resolveAuthor
     const target = ref.type ? REGISTRY[ref.type] : undefined;
     if (target && scopeOf(target) !== "world") {
       await checkSharedReference(ctx, ref.field, target.name, ref.id, worldId);
@@ -651,6 +653,9 @@ export async function createElement(
       );
   }
 
+  const author = await resolveAuthor(ctx, state, def, template, body, worldId);
+  body = author.body;
+  validated.warnings.push(...author.notes);
   await checkReferences(ctx, state, def, body, worldId, template);
 
   const withDefaults = input.noDefaults ? { body, applied: [] } : applyCreateDefaults(def, body);
@@ -772,8 +777,9 @@ export async function updateElement(
     append: input.text?.append,
     isRestore: input.reason === "restore",
   });
-  const body = text.body;
-  validated.warnings.push(...text.warnings);
+  const author = await resolveAuthor(ctx, state, def, template, text.body, worldId, current);
+  const body = author.body;
+  validated.warnings.push(...text.warnings, ...author.notes);
   if (input.removeSidebarLines)
     Object.assign(
       body,
@@ -797,7 +803,8 @@ export async function updateElement(
       "Refused: changing an article's template is not supported. Nothing was sent.",
     );
   }
-  if (Object.keys(body).length === 0) throw new ToolError("Nothing to update: no field to send.");
+  if (Object.keys(body).length === 0)
+    throw new ToolError(["Nothing to update: no field to send.", ...author.notes].join(" "));
 
   checkConflict(
     state,
@@ -999,6 +1006,19 @@ export async function restoreElement(
   };
 
   const current = await readCurrent(ctx, def, input.id);
+  // The author decides who may edit: a restore never changes it.
+  const oldAuthor = refId(backup.element.author);
+  if (
+    def.fields.author &&
+    def.fields.author.writable !== false &&
+    oldAuthor &&
+    oldAuthor !== refId(current?.author)
+  )
+    notes.push(
+      current
+        ? "Not restored: author. The element keeps its current author; change it explicitly if the user asks."
+        : "Not restored: author. The recreated element belongs to your account; set its author explicitly if the user asks.",
+    );
   if (current) {
     const restored = restoreBody(def, backup.element, current);
     const { skipped } = restored;
@@ -1006,7 +1026,7 @@ export async function restoreElement(
     const body = await checkImages(restored.body, restored.images);
     if (Object.keys(body).length === 0) {
       throw new ToolError(
-        `Nothing to restore: ${def.name} "${input.id}" already matches backup "${input.backupId}".`,
+        `Nothing to restore: ${def.name} "${input.id}" already matches backup "${input.backupId}".${notes.length ? ` ${notes.join(" ")}` : ""}`,
       );
     }
     const out = await updateElement(ctx, state, {

@@ -71,6 +71,18 @@ export const seen = (kind: FieldKind, extra: Partial<FieldDef> = {}): FieldDef =
     ...extra,
   });
 
+/** An author this server does not change, with the reason (stage K). */
+export const lockedAuthor = (reason: string): FieldDef =>
+  spec("ref", {
+    refType: "user",
+    writable: false,
+    writeRefusal: `${reason} Change it on the site.`,
+    note: `Read only: ${reason}`,
+  });
+
+export const AUTHOR_UNTESTED =
+  "no live test has changed this type's author yet, and giving a secret to someone else locked the world's owner out of it.";
+
 /** Computed by World Anvil: never sent. */
 export const ro = (kind: FieldKind, extra: Partial<FieldDef> = {}) =>
   spec(kind, { writable: false, ...extra });

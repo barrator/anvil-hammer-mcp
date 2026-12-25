@@ -321,13 +321,20 @@ async function dryRunOne(
       title,
       ...(updateDate !== undefined ? { updateDate } : { content: current }),
       makesPublic: sent.state === "public" && current.state !== "public",
+      setsAuthor: sent.author !== undefined,
     };
     Object.assign(report, { result: "would_update", type: def.name, id: call.input.id, title });
   } else {
     o = await createElement(ctx, state, { ...call.input, dryRun: true });
     const sent = o.planned.body ?? {};
     const title = typeof sent.title === "string" ? sent.title : undefined;
-    plan = { kind: "create", type: o.type, title, makesPublic: sent.state === "public" };
+    plan = {
+      kind: "create",
+      type: o.type,
+      title,
+      makesPublic: sent.state === "public",
+      setsAuthor: sent.author !== undefined,
+    };
     Object.assign(report, { result: "would_create", type: o.type, title });
     if (o.defaultsApplied.length) report.defaults = o.defaultsApplied;
     if (o.copied) report.copied = o.copied.fields;
@@ -364,6 +371,7 @@ export function confirmationMessage(worldId: string, pending: PendingBatch): str
   const titles = pending.ops.filter((p) => !p.skip).map((p) => p.title ?? p.id ?? p.type);
   const shownTitles = titles.slice(0, 20).map((t) => (t.length > 80 ? `${t.slice(0, 80)}…` : t));
   const pub = pending.ops.filter((p) => p.makesPublic).length;
+  const authors = pending.ops.filter((p) => p.setsAuthor && !p.skip).length;
   const creates = count("create");
   const updates = count("update");
   return [
@@ -371,6 +379,9 @@ export function confirmationMessage(worldId: string, pending: PendingBatch): str
     [creates, updates].filter(Boolean).join("; ") + ".",
     `Titles: ${shownTitles.join("; ")}${titles.length > 20 ? `; and ${titles.length - 20} more` : ""}.`,
     ...(pub ? [`${pub} of them will be made PUBLIC.`] : []),
+    ...(authors
+      ? [`${authors} of them will be given an author, who may then be able to edit them.`]
+      : []),
     ...(creates && !pub ? ["New elements are private and draft."] : []),
     ...(updates ? ["A backup is saved before each update."] : []),
   ].join("\n");

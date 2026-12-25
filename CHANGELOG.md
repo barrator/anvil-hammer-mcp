@@ -4,6 +4,20 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-25
+
+An article's author can be changed.
+
+### Added
+
+- `author` on `wa_create_article`, `wa_update_article` and the article operations of `wa_batch`: a username or a user ID. The new author must be the world's owner or one of its co-authors; anyone else is refused, with the list of members. World Anvil itself accepts any user, so this server checks. The result says who the author was and who it is now, and the question asked before a batch says how many articles are given an author.
+- The article field `displayAuthor` can be written.
+
+### Changed
+
+- A restore never changes an article's author, and says so when the backup had another one.
+- A secret's author cannot be changed: World Anvil then refuses the world's owner any access to the secret. The author of the other types stays read-only until tested. A write that gives one is refused with the reason, instead of leaving the field out with a warning.
+
 ## [1.5.0] - 2026-12-25
 
 OpenAI Codex connects with the server's address only.

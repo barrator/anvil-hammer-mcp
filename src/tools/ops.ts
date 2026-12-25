@@ -88,6 +88,15 @@ export function linkFields(input: Record<string, string | string[]> | undefined)
 // ---------- shapes ----------
 
 const articleCommon = {
+  author: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe(
+      "Username (or user ID) of the article's author: the world's owner or one of its co-authors. Only when the user explicitly asks: it can decide who may edit the article.",
+    ),
   fields: articleFields,
   links,
   category_id: z.string().trim().min(1).optional(),
@@ -270,11 +279,13 @@ export type WriteCall =
 function articleBody(a: {
   fields?: Record<string, unknown>;
   links?: Record<string, string | string[]>;
+  author?: string;
   category_id?: string;
   state?: "private" | "public";
   is_draft?: boolean;
 }): Json {
   const body: Json = { ...(a.fields ?? {}), ...linkFields(a.links) };
+  if (a.author) body.author = { id: a.author };
   if (a.category_id) body.category = { id: a.category_id };
   if (a.state) body.state = a.state;
   if (a.is_draft !== undefined) body.isDraft = a.is_draft;

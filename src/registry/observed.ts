@@ -26,6 +26,9 @@
  * Stage G model run (owner, 2026-11-30): article.icon written through the API
  * is stored and read back, and copied from a model article, alone and in a
  * batch. It was already verified (E1 coverage, kind string): nothing to change.
+ * Stage K author run (2026-12-25): article.author changed on an existing article,
+ * changed back, and set on create; article.displayAuthor stored both ways. A
+ * secret given to another author became inaccessible: secret.author stays read-only.
  */
 /** JSON kind of a value seen live (template probe, coverage probe). */
 export type ObservedKind = "string" | "number" | "boolean" | "ref" | "array" | "object";
@@ -62,6 +65,8 @@ export const LIVE_OBSERVED: Record<string, Observation> = {
       "cover",
       "creationDate",
       "credits",
+      // Stage K author run: changed, stored and read back, like author.
+      "displayAuthor",
       "editURL",
       "entityClass",
       "excerpt",
@@ -102,6 +107,7 @@ export const LIVE_OBSERVED: Record<string, Observation> = {
       content: "string",
       cover: "object",
       creationDate: "object",
+      displayAuthor: "boolean",
       editURL: "string",
       entityClass: "string",
       folderId: "string",

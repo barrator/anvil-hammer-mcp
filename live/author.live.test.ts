@@ -1,15 +1,19 @@
 /**
- * Which authors can the API change? In the test world only, through the
- * harness: one MCP-TEST- element of each type that has an author is created,
- * given to another user, given back, then deleted (children first, each backed
- * up first). The article is also edited by the token's owner while someone else
- * is its author, created directly with another author, and has its author's
- * display switched. An image's owner is not tested: no test image can be created.
+ * Can the API change an article's author? In the test world only, through the
+ * harness: one MCP-TEST- article (private draft) is given to another user,
+ * edited by the token's owner while someone else is its author, given back,
+ * has its author's display switched; a second one is created directly with
+ * another author. Both are deleted (backed up first).
+ *
+ * ARTICLES ONLY. A secret given to another author (2026-12-25) could no longer
+ * be read, changed, given back or deleted by the world's owner: World Anvil
+ * answers 403. Other types are untested and may do the same, so testing one
+ * may leave an element only the site can delete: ask the owner first.
  *
  * The other author's user ID comes from WA_LIVE_AUTHOR_ID, never from the repository.
  *
  *   WA_LIVE_AUTHOR_ID=... WA_APP_KEY_FILE=/path/app-key WA_AUTH_TOKEN_FILE=/path/auth-token \
- *     npx vitest run --config vitest.live.config.ts live/author.live.test.ts
+ *     npm run test:live:author
  *
  * If it stops halfway, npm run test:live:cleanup deletes what is left in the ledger.
  * Writes live-author-report.json (gitignored) and prints a summary with no real data.
@@ -17,7 +21,7 @@
 import { afterAll, beforeAll, describe, it } from "vitest";
 import type { Json } from "../src/api/client.js";
 import { REGISTRY } from "../src/registry/index.js";
-import { idOf, listType } from "./observe.js";
+import { idOf } from "./observe.js";
 import { LiveReport } from "./report.js";
 import { type LiveSession, checkPrivateDraft, createdId, openLiveSession } from "./session.js";
 
@@ -26,10 +30,6 @@ const other = process.env.WA_LIVE_AUTHOR_ID ?? "";
 let s: LiveSession;
 /** Created elements in creation order (deleted in reverse). */
 const created: { type: string; id: string }[] = [];
-const ids: Record<string, string> = {};
-/** type → "stored", "ignored", or the error (masked by the report). */
-const authorChange: Record<string, string> = {};
-
 const read = (type: string, id: string) => {
   const def = REGISTRY[type]!;
   return s.raw.request<Json>("GET", def.path, { id, granularity: def.backupGranularity });
@@ -48,33 +48,8 @@ const refOf = (v: unknown) => (v && typeof v === "object" ? idOf(v as Json) : un
 const track = (type: string, id: string) => {
   report.hide(id);
   created.push({ type, id });
-  ids[type] ??= id;
 };
 const inWorld = () => ({ world: { id: s.testWorldId } });
-
-/** Every other type with an author, parents first. */
-const PLAN: { type: string; needs?: string; body: () => Json }[] = [
-  { type: "secret", body: inWorld },
-  { type: "timeline", body: inWorld },
-  {
-    type: "history",
-    needs: "timeline",
-    body: () => ({ ...inWorld(), timelines: [{ id: ids.timeline }], year: "1" }),
-  },
-  { type: "map", needs: "image", body: () => ({ ...inWorld(), image: { id: ids.image } }) },
-  { type: "layer", needs: "map", body: () => ({ map: { id: ids.map } }) },
-  { type: "markergroup", needs: "map", body: () => ({ map: { id: ids.map } }) },
-  { type: "notebook", body: inWorld },
-  { type: "notesection", needs: "notebook", body: () => ({ notebook: { id: ids.notebook } }) },
-  {
-    type: "note",
-    needs: "notesection",
-    body: () => ({ notesection: { id: ids.notesection }, content: "MCP test note." }),
-  },
-  { type: "blockfolder", body: inWorld },
-  { type: "canvas", body: () => ({ ...inWorld(), data: { mcpTest: true } }) },
-  { type: "chronicle", body: inWorld },
-];
 
 beforeAll(async () => {
   if (!other) throw new Error("Set WA_LIVE_AUTHOR_ID to the other author's user ID.");
@@ -90,7 +65,6 @@ afterAll(async ({}, file) => {
     report.check(`cleanup: ${el.type} deleted`, !r.isError, r.isError ? r.text : undefined);
   }
   report.check("harness refused no call", s.guard.refused.length === 0, s.guard.refused.join("; "));
-  report.quirks.authorChange = authorChange;
   s.temp.finish(report, file);
   report.write("live-author-report.json");
   console.log(`\n${report.summary()}`);
@@ -119,6 +93,18 @@ describe("live authors", () => {
     const first = refOf((await read("article", id)).author);
     report.check("the new article's author is the world's owner", first === refOf(world.owner));
     if (!first || first === other) return report.check("two different authors", false);
+
+    // The server's own check: a user with no role in the world is refused.
+    if (!report.quirks.otherIsAuthorOfTestWorld) {
+      await s.call("wa_get", { type: "article", id });
+      const no = await s.call("wa_update_article", { id, author: other });
+      report.check(
+        "the server refuses an author who is not a member of the world",
+        no.isError && /no member of this world/.test(no.text),
+      );
+    }
+    const show = await s.call("wa_update_article", { id, fields: { displayAuthor: true } });
+    report.check("the server's tool stores displayAuthor", /Stored: displayAuthor/.test(show.text));
 
     let error = await patch("article", id, { author: { id: other } });
     let after = await read("article", id);
@@ -167,41 +153,6 @@ describe("live authors", () => {
       report.quirks.authorOnCreate = got === other ? "stored" : "ignored";
     } catch (e) {
       report.quirks.authorOnCreate = (e as Error).message;
-    }
-  });
-
-  it("changes the author of one element of each other type and back", async () => {
-    const image = (await listType(report, s.raw, "image", s.testWorldId)).map(idOf).find(Boolean);
-    if (image) {
-      report.hide(image);
-      ids.image = image;
-    }
-    for (const p of PLAN) {
-      if (p.needs && !ids[p.needs]) {
-        authorChange[p.type] = `not tested: needs ${p.needs}`;
-        continue;
-      }
-      const r = await s.call("wa_create", {
-        type: p.type,
-        data: { title: `${s.tag}${p.type}`, ...p.body() },
-      });
-      const id = r.isError ? undefined : createdId(r.text);
-      if (!id) {
-        authorChange[p.type] = "not tested: not created";
-        report.check(`${p.type}: created`, false, r.text);
-        continue;
-      }
-      track(p.type, id);
-      const first = refOf((await read(p.type, id)).author);
-      let error = await patch(p.type, id, { author: { id: other } });
-      const got = refOf((await read(p.type, id)).author);
-      authorChange[p.type] = error ? "error" : got === other ? "stored" : "ignored";
-      if (error) report.check(`${p.type}: the change was accepted`, false, error);
-      if (got === other && first) {
-        error = await patch(p.type, id, { author: { id: first } });
-        const back = refOf((await read(p.type, id)).author);
-        report.check(`${p.type}: author changed back`, back === first, error);
-      }
     }
   });
 });
