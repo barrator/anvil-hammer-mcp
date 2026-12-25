@@ -9,6 +9,8 @@ export interface FieldResult {
   result: string;
   /** Shape of the value that was stored, or of the last one tried: never the value. */
   sent: string;
+  /** What came back instead (its shape), or World Anvil's reason; IDs masked. */
+  detail?: string;
   /** Was the original value there again after it was sent back? */
   restored?: boolean;
 }
@@ -24,6 +26,13 @@ export const readTarget = (t: Target) =>
   t.raw.request<Json>("GET", t.path, { id: t.id, granularity: t.granularity });
 export const patchTarget = (t: Target, body: Json) =>
   t.raw.request<Json>("PATCH", t.path, { id: t.id }, body);
+
+/** An error message with every ID masked and the call's route kept. */
+export const reasonOf = (e: unknown): string =>
+  (e instanceof Error ? e.message : String(e))
+    .replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, "<id>")
+    .replace(/\b\d{4,}\b/g, "<n>")
+    .slice(0, 240);
 
 const shape = (v: unknown): string =>
   Array.isArray(v)
@@ -82,9 +91,13 @@ export async function tryField(
         : sameValue(before[field], got)
           ? "ignored"
           : "different";
-      out = { result, sent: shape(v) };
+      out = {
+        result,
+        sent: shape(v),
+        ...(result === "different" ? { detail: `came back as ${shape(got)}` } : {}),
+      };
     } catch (e) {
-      out = { result: errorKind(e), sent: shape(v) };
+      out = { result: errorKind(e), sent: shape(v), detail: reasonOf(e) };
     }
     if (out.result === "stored") break;
   }

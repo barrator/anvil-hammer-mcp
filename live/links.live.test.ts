@@ -58,7 +58,8 @@ beforeAll(async () => {
     for (const n of [1, 2]) {
       const made = await s.raw.request<Json>("PUT", "article", undefined, {
         title: `${s.tag}${t}-${n}`,
-        templateType: t,
+        // World Anvil refuses this one in lowercase.
+        templateType: t === "militaryconflict" ? "militaryConflict" : t,
         world: { id: s.testWorldId },
         state: "private",
         isDraft: true,

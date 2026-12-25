@@ -18,8 +18,19 @@ import type { FieldDef } from "../src/registry/types.js";
 import { errorKind, idOf, listType } from "./observe.js";
 import { LiveReport } from "./report.js";
 import { type LiveSession, openLiveSession } from "./session.js";
-import { type FieldResult, type Target, candidates, readTarget, tryField } from "./try-field.js";
+import {
+  type FieldResult,
+  type Target,
+  candidates,
+  readTarget,
+  reasonOf,
+  tryField,
+} from "./try-field.js";
 
+/** WA_LIVE_FIELDS=a,b tests only these fields. */
+const only = process.env.WA_LIVE_FIELDS?.split(",");
+/** World Anvil refuses this template in lowercase. */
+const SPELLING: Record<string, string> = { militaryconflict: "militaryConflict" };
 const COUNTERS = new Set(["likes", "views"]);
 const report = new LiveReport();
 const results: Record<string, Record<string, FieldResult>> = {};
@@ -42,12 +53,17 @@ async function make(name: string, type: string, body: Json): Promise<string | un
     ids[name] = id;
     return id;
   } catch (e) {
-    report.quirks[`create ${name}`] = errorKind(e);
+    report.quirks[`create ${name}`] = reasonOf(e);
     return undefined;
   }
 }
 const article = (name: string, templateType = "article") =>
-  make(name, "article", { templateType, ...inWorld(), state: "private", isDraft: true });
+  make(name, "article", {
+    templateType: SPELLING[templateType] ?? templateType,
+    ...inWorld(),
+    state: "private",
+    isDraft: true,
+  });
 
 /** Values for a reference: an element of the run with the right type. */
 function refValues(def: FieldDef): unknown[] {
@@ -62,6 +78,7 @@ async function testFields(label: string, t: Target, fields: Record<string, Field
   for (const [f, def] of Object.entries(fields)) {
     if (!def.writeRefusal || def.hidden || COUNTERS.has(f) || def.refType === "user") continue;
     if (label !== "article" && t.path === "article" && def.kind === "refs") continue; // links run
+    if (only && !only.includes(f)) continue;
     const isRef = ["ref", "refs", "list"].includes(def.kind);
     const values = isRef ? refValues(def) : candidates(def.kind, before[f]);
     results[label][f] = await tryField(t, f, values, before);
@@ -140,7 +157,9 @@ describe("live read-only fields", () => {
 
   it("tests the templates' own fields", async () => {
     for (const [name, tpl] of Object.entries(REGISTRY.article!.templates!)) {
-      const own = Object.values(tpl.fields).filter((f) => f.writeRefusal && f.kind !== "refs");
+      const own = Object.entries(tpl.fields).filter(
+        ([k, f]) => f.writeRefusal && f.kind !== "refs" && (!only || only.includes(k)),
+      );
       if (!own.length) continue;
       const id = await article(`template-${name}`, name);
       if (id)
