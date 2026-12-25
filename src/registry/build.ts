@@ -71,6 +71,33 @@ export const seen = (kind: FieldKind, extra: Partial<FieldDef> = {}): FieldDef =
     ...extra,
   });
 
+/** An author that can be changed (stage K live runs); write/author.ts checks who it may be. */
+export const settableAuthor = (): FieldDef =>
+  spec("ref", {
+    refType: "user",
+    note: "The world's owner or one of its co-authors, by username or user ID. World Anvil accepts any user, so this server checks it.",
+  });
+
+/** An author this server does not change, with the reason (stage K). */
+const lockedAuthor = (reason: string): FieldDef =>
+  spec("ref", {
+    refType: "user",
+    writable: false,
+    writeRefusal: `${reason} Change it on the site.`,
+    note: `Read only: ${reason}`,
+  });
+
+/** Types that World Anvil closes to the world's owner once they have another author. */
+export const lockingAuthor = (what: string): FieldDef =>
+  lockedAuthor(
+    `once a ${what} has another author, World Anvil's API refuses the world's owner any access to it: it can no longer be read, changed, given back or deleted (seen live, stage K).`,
+  );
+
+export const untestedAuthor = (): FieldDef =>
+  lockedAuthor(
+    "no live test has changed this type's author, and some types lock the world's owner out once they have another author.",
+  );
+
 /** Computed by World Anvil: never sent. */
 export const ro = (kind: FieldKind, extra: Partial<FieldDef> = {}) =>
   spec(kind, { writable: false, ...extra });

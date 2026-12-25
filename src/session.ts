@@ -34,6 +34,8 @@ export interface PlannedOp {
   /** upsert_article that creates: looked up again before the batch runs. */
   upsert?: { title: string; template: string };
   makesPublic?: boolean;
+  /** The write sets an author. */
+  setsAuthor?: boolean;
   /** The dry run found nothing to change: the execution sends nothing for it. */
   skip?: boolean;
 }

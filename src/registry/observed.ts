@@ -26,6 +26,12 @@
  * Stage G model run (owner, 2026-11-30): article.icon written through the API
  * is stored and read back, and copied from a model article, alone and in a
  * batch. It was already verified (E1 coverage, kind string): nothing to change.
+ * Stage K author run (2026-12-25): article.author changed on an existing article,
+ * changed back, and set on create; article.displayAuthor stored both ways. A
+ * secret given to another author became inaccessible: secret.author stays read-only.
+ * Second run, other types: author changed and changed back on timeline, history, map,
+ * layer, notebook, notesection, note, blockfolder, canvas and chronicle; a marker
+ * group became inaccessible, like the secret.
  */
 /** JSON kind of a value seen live (template probe, coverage probe). */
 export type ObservedKind = "string" | "number" | "boolean" | "ref" | "array" | "object";
@@ -62,6 +68,8 @@ export const LIVE_OBSERVED: Record<string, Observation> = {
       "cover",
       "creationDate",
       "credits",
+      // Stage K author run: changed, stored and read back, like author.
+      "displayAuthor",
       "editURL",
       "entityClass",
       "excerpt",
@@ -102,6 +110,7 @@ export const LIVE_OBSERVED: Record<string, Observation> = {
       content: "string",
       cover: "object",
       creationDate: "object",
+      displayAuthor: "boolean",
       editURL: "string",
       entityClass: "string",
       folderId: "string",
@@ -1886,12 +1895,14 @@ export const LIVE_OBSERVED: Record<string, Observation> = {
       zoomMin: "number",
       zoomOriginal: "number",
     },
-    verbs: ["get", "list"],
+    // Stage K author run: create, update, delete.
+    verbs: ["get", "list", "create", "update", "delete"],
   },
-  // E1 coverage run: the list route answered, nothing to list (the type stays unverified).
+  // E1 coverage run: the list route answered. Stage K author run: one layer created, read, changed, deleted.
   layer: {
-    fields: [],
-    verbs: ["list"],
+    fields: ["author"],
+    kinds: { author: "ref" },
+    verbs: ["get", "list", "create", "update", "delete"],
   },
   // E1 coverage run: the list route answered, nothing to list (the type stays unverified).
   markergroup: {
@@ -2088,6 +2099,7 @@ export const LIVE_OBSERVED: Record<string, Observation> = {
   // E1 types run: one MCP-TEST- element created, read, listed, updated, deleted.
   chronicle: {
     fields: [
+      "author",
       "creationDate",
       "entityClass",
       "folderId",
@@ -2105,6 +2117,7 @@ export const LIVE_OBSERVED: Record<string, Observation> = {
       "world",
     ],
     kinds: {
+      author: "ref",
       creationDate: "object",
       entityClass: "string",
       folderId: "string",

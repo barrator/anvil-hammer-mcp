@@ -325,7 +325,8 @@ function emptyFor(f: FieldDef): unknown {
 /**
  * Body that puts an element back as it was in a backup: every known writable
  * field that differs from the current element, including clearing fields that
- * were empty in the backup. Dates are left alone (World Anvil manages them).
+ * were empty in the backup. Dates are left alone (World Anvil manages them),
+ * and so is the author.
  * `images` names the image references the body sets: the caller checks that
  * each image is readable and in the same world, and drops it otherwise.
  */
@@ -340,6 +341,7 @@ export function restoreBody(
   const images: string[] = [];
   for (const [k, f] of Object.entries(known)) {
     if (f.writable === false || f.kind === "date" || k === "world") continue;
+    if (f.refType === "user") continue; // an author decides who may edit: never restored
     const b = backup[k];
     const c = current?.[k];
     let value: unknown;
@@ -364,7 +366,7 @@ export function outgoingLinks(def: TypeDef, element: Json): { field: string; ids
   const known = knownFields(def, template);
   const out: { field: string; ids: string[] }[] = [];
   for (const [k, v] of Object.entries(element)) {
-    if (k === "world" || known[k]?.writable === false) continue;
+    if (k === "world" || known[k]?.writable === false || known[k]?.refType === "user") continue;
     const ids = refIds(v);
     if (ids) out.push({ field: k, ids });
   }

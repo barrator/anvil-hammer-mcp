@@ -561,11 +561,11 @@ describe("wa_describe", () => {
   it("says which types are unverified, that eras have no route, and what is read-only", async () => {
     const { call } = await connect();
     const all = await call("wa_describe");
-    expect(all.text).toMatch(/Not verified by a live test yet .*layer.*manuscript/);
+    expect(all.text).toMatch(/Not verified by a live test yet .*markergroup.*manuscript/);
     expect(all.text).toMatch(/Eras have no API route/);
     expect(all.text).toMatch(/are read-only here/);
-    const layer = await call("wa_describe", { type: "layer" });
-    expect(layer.text).toMatch(/layer is not verified by a live test yet/);
+    const group = await call("wa_describe", { type: "markergroup" });
+    expect(group.text).toMatch(/markergroup is not verified by a live test yet/);
     const map = await call("wa_describe", { type: "map" });
     expect(map.text).not.toMatch(/map is not verified by a live test yet/);
     const user = await call("wa_describe", { type: "user" });
