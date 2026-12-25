@@ -264,7 +264,7 @@ describe("registry", () => {
     const expected: Record<string, string[]> = {
       category: ["custom2", "custom5", "parsedDescription", "systemMeta", "views"],
       secret: ["cssClasses", "seeded"],
-      marker: ["geoZ", "isDeleted", "type"],
+      marker: ["geoZ", "isDeleted", "labelDesign", "lineStyle", "type"],
       image: ["character"],
       article: ["allowComments", "displaySidebar", "metaTitle", "orgchart", "views"],
       notebook: ["activeNoteId", "coverSource", "editor", "metadata"],
@@ -367,8 +367,8 @@ describe("registry", () => {
     // Fields seen only on read (inverse relations): unverified, read-only, outside the probe list.
     const readOnly = (d: { writable?: false; writeRefusal?: string }) =>
       d.writable === false && d.writeRefusal !== undefined;
-    // The five of stages B and E1, and the 13 of the stage H probe.
-    expect(Object.keys(probe).sort()).toHaveLength(18);
+    // The five of stages B and E1, the 13 of the stage H probe and the 6 of stage I.
+    expect(Object.keys(probe).sort()).toHaveLength(24);
     for (const name of Object.keys(probe)) {
       const t = templates[name]!;
       expect(t.probed, name).toBe(true);
@@ -379,7 +379,7 @@ describe("registry", () => {
         expect(d.kindConfirmed, `${name}.${f}`).toBe(f in probe[name]!.kinds ? true : false);
       }
     }
-    expect(Object.keys(templates.person!.fields)).toHaveLength(143);
+    expect(Object.keys(templates.person!.fields)).toHaveLength(148);
     expect(templates.person!.fields.organization).toMatchObject({
       kind: "ref",
       refType: "article",
@@ -391,8 +391,9 @@ describe("registry", () => {
       kindConfirmed: true,
     });
     expect(templates.organization!.fields.type).toMatchObject({ refType: "internal" });
-    // Location (E1 types run): settlement's fields without children, plus the lists of links
-    // the stage H probe saw on a location (read-only); history stays generic.
+    // Location (E1 types run): settlement's fields, plus the lists of links the stage H and I
+    // probes saw on a location (read-only); history stays generic. children is writable on a
+    // settlement only.
     const locationLists = [
       "additionalRulers",
       "conflicts",
@@ -405,12 +406,14 @@ describe("registry", () => {
       "plots",
       "professions",
       "ranks",
+      "rituals",
+      "species",
+      "vehiclesPresent",
     ];
+    const settlementOnly = ["claimedCapitals", "founders", "importantTraditions"];
     expect(Object.keys(templates.location!.fields).sort()).toEqual(
       [
-        ...Object.keys(templates.settlement!.fields).filter(
-          (k) => !["children", "claimedCapitals"].includes(k),
-        ),
+        ...Object.keys(templates.settlement!.fields).filter((k) => !settlementOnly.includes(k)),
         ...locationLists.filter((k) => !(k in templates.settlement!.fields)),
       ].sort(),
     );
@@ -424,6 +427,8 @@ describe("registry", () => {
       ["settlement", "claimedCapitals"],
       ["settlement", "includedOrganizations"],
       ["location", "includedOrganizations"],
+      ["location", "children"],
+      ["species", "children"],
     ] as const)
       expect(templates[t]!.fields[f], `${t}.${f}`).toMatchObject({
         kind: "refs",
@@ -436,6 +441,41 @@ describe("registry", () => {
     // A location may list the organizations linked to it (stage H probe); claiming a capital is a settlement's.
     expect(templates.location!.fields).not.toHaveProperty("claimedCapitals");
     expect(templates.location!.fields.type).toMatchObject({ refType: "internal" });
+  });
+
+  it("knows the six templates of the stage I probe, read-only where no value was seen", () => {
+    const t = REGISTRY.article!.templates!;
+    const count = (name: string) => Object.keys(t[name]!.fields).length;
+    expect(
+      ["formation", "ritual", "species", "spell", "technology", "vehicle"].map((n) => count(n)),
+    ).toEqual([26, 8, 61, 17, 14, 41]);
+    expect(t.species!.fields.anatomy).toMatchObject({ bbcode: true, label: "Anatomy" });
+    expect(t.vehicle!.fields.vehicleLocation).toMatchObject({ kind: "ref", refType: "article" });
+    // Never seen filled, or only a flag seen on read.
+    for (const [name, f] of [
+      ["formation", "flag"],
+      ["species", "firstnamesFemale"],
+      ["species", "isExtinct"],
+      ["species", "relatedTechnologies"],
+      ["vehicle", "class"],
+      ["vehicle", "datasheet"],
+      ["person", "showFamilyTree"],
+      ["organization", "organizationformations"],
+      ["rank", "rankformations"],
+    ] as const)
+      expect(t[name]!.fields[f], `${name}.${f}`).toMatchObject({
+        status: "unverified",
+        writable: false,
+        writeRefusal: expect.stringMatching(/no live write has confirmed/),
+      });
+    // Values chosen in a list are not labels; one label of the probe was a duplicate.
+    for (const [name, f] of [
+      ["formation", "type"],
+      ["formation", "veterancy"],
+      ["vehicle", "vehicleDestructionDate"],
+      ["person", "nickname"],
+    ] as const)
+      expect(t[name]!.fields[f]!.label, `${name}.${f}`).toBeUndefined();
   });
 
   it("records the world links observed live at their granularity", () => {

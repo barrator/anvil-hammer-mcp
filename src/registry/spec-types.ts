@@ -184,6 +184,9 @@ export const SPEC_TYPES: Record<string, TypeDef> = {
       geoZ: seen("integer"),
       isDeleted: seen("boolean"),
       type: seen("string"),
+      // Always empty so far (stage I coverage run): kind inferred from the name.
+      labelDesign: seen("string"),
+      lineStyle: seen("string"),
       group: ref("markergroup"),
       targetLocation: ref("article"),
       targetMap: ref("map"),

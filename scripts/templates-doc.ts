@@ -50,7 +50,7 @@ export function renderTemplatesDoc(article: TypeDef): string {
     "",
     "Generated from the registry (`src/registry/`) by `npm run docs:templates`. Do not edit by hand: a test fails when this file is out of date.",
     "",
-    "Every article has the generic fields below; each template adds its own. **Label** is the name the World Anvil editor shows for the field, where the stage H probe saw it. **verified** means a live test saw the field in a real World Anvil response at granularity 2 (in the test world, or in a second world read without writing); **kind inferred** means the kind comes from the name or the spec and no real value confirmed it yet. Probed templates refuse unknown fields in `wa_create_article` and `wa_update_article`; other templates accept them with a warning.",
+    "Every article has the generic fields below; each template adds its own. **Label** is the name the World Anvil editor shows for the field, where the template probe saw it. **verified** means a live test saw the field in a real World Anvil response at granularity 2 (in the test world, or in a second world read without writing); **kind inferred** means the kind comes from the name or the spec and no real value confirmed it yet. Probed templates refuse unknown fields in `wa_create_article` and `wa_update_article`; other templates accept them with a warning.",
     "",
     `Templates: ${templates.map(([n, t]) => `${n} (${Object.keys(t.fields).length} fields${t.probed ? "" : ", not probed"})`).join(", ")}.`,
     "",

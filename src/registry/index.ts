@@ -285,7 +285,7 @@ const CORE: Record<string, TypeDef> = {
     quirks: [
       "templateType in lowercase works for every template even though the spec only lists 'article' (from notes).",
       "A new article is automatically marked WIP as well as draft (from notes).",
-      "Template-specific fields: the spec documents Location only; person, organization, settlement and rank were probed in stage B, location in the E1 types run (the spec's Location fields were all seen), and 13 more templates in the stage H probe (World Anvil returns every field of a template, empty ones as null).",
+      "Template-specific fields: the spec documents Location only; person, organization, settlement and rank were probed in stage B, location in the E1 types run (the spec's Location fields were all seen), 13 more templates in the stage H probe and 6 in the stage I probe (World Anvil returns every field of a template, empty ones as null).",
     ],
   },
 

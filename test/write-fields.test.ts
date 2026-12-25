@@ -103,7 +103,7 @@ describe("validateFields", () => {
       validateFields(def, { nope: 1 }, { template: "location", strictTemplates: true }),
     ).toThrow(/Unknown field/);
     expect(
-      validateFields(def, { nope: 1 }, { template: "species", strictTemplates: true }).warnings[0],
+      validateFields(def, { nope: 1 }, { template: "report", strictTemplates: true }).warnings[0],
     ).toMatch(/not probed yet/);
     expect(
       validateFields(def, { nope: 1 }, { template: "person", strictTemplates: false }).warnings[0],

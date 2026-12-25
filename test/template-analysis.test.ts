@@ -182,8 +182,8 @@ describe("template map (stage H)", () => {
         currentHolders: [ref("a-3", "Person")],
         equatesTo: ref("a-3", "Person"),
       },
-      // A template the registry does not have (not added in stage H: no field was filled).
-      { ...base("vehicle", "_discovery_vehicle"), constructed: "Constructed", owner: null },
+      // A template the registry does not have.
+      { ...base("report", "_discovery_report"), constructed: "Constructed", owner: null },
     ]);
     const person = m.templates.person!;
     expect(person.inRegistry).toBe(true);
@@ -210,7 +210,7 @@ describe("template map (stage H)", () => {
       { field: "equatesTo", registry: "bbcode", seen: "link" },
     ]);
     expect(m.templates.rank!.notInRegistry).toEqual([]);
-    expect(m.templates.vehicle).toMatchObject({
+    expect(m.templates.report).toMatchObject({
       inRegistry: false,
       articles: 1,
       notInRegistry: [],
