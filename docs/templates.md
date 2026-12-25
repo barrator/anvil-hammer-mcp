@@ -2,9 +2,9 @@
 
 Generated from the registry (`src/registry/`) by `npm run docs:templates`. Do not edit by hand: a test fails when this file is out of date.
 
-Every article has the generic fields below; each template adds its own. **Label** is the name the World Anvil editor shows for the field, where the stage H probe saw it. **verified** means a live test saw the field in a real World Anvil response at granularity 2 (in the test world, or in a second world read without writing); **kind inferred** means the kind comes from the name or the spec and no real value confirmed it yet. Probed templates refuse unknown fields in `wa_create_article` and `wa_update_article`; other templates accept them with a warning.
+Every article has the generic fields below; each template adds its own. **Label** is the name the World Anvil editor shows for the field, where the template probe saw it. **verified** means a live test saw the field in a real World Anvil response at granularity 2 (in the test world, or in a second world read without writing); **kind inferred** means the kind comes from the name or the spec and no real value confirmed it yet. Probed templates refuse unknown fields in `wa_create_article` and `wa_update_article`; other templates accept them with a warning.
 
-Templates: condition (19 fields), document (24 fields), ethnicity (36 fields), item (28 fields), landmark (50 fields), language (21 fields), law (3 fields), location (58 fields), material (39 fields), militaryconflict (21 fields), myth (20 fields), organization (84 fields), person (143 fields), plot (51 fields), profession (24 fields), prose (4 fields), rank (31 fields), settlement (49 fields).
+Templates: condition (20 fields), document (24 fields), ethnicity (37 fields), formation (26 fields), item (28 fields), landmark (50 fields), language (21 fields), law (3 fields), location (62 fields), material (39 fields), militaryconflict (21 fields), myth (20 fields), organization (89 fields), person (148 fields), plot (51 fields), profession (24 fields), prose (4 fields), rank (32 fields), ritual (8 fields), settlement (52 fields), species (61 fields), spell (17 fields), technology (14 fields), vehicle (41 fields).
 
 ## Generic article fields
 
@@ -107,6 +107,7 @@ Condition template (diseases, curses…). Probed: unknown fields are refused.
 | `hosts` | Hosts and Carriers | text (BBCode) |  | verified | read, write |
 | `origin` |  | string |  | verified | read, write |
 | `parent` |  | ref | article | verified | read, write |
+| `people` |  | refs | article | unverified, kind inferred | read-only |
 | `prevention` | Prevention | text (BBCode) |  | verified | read, write |
 | `prognosis` | Prognosis | text (BBCode) |  | verified | read, write |
 | `rarity` |  | string |  | verified | read, write |
@@ -188,9 +189,43 @@ Ethnicity template (the editor's "Culture / ethnicity"). Probed: unknown fields 
 | `relatedlanguages` |  | refs | article | unverified, kind inferred | read-only |
 | `relationshipsIdeals` | Relationship Ideals | text (BBCode) |  | verified | read, write |
 | `sharedValues` | Shared Customary Codes & Values | text (BBCode) |  | verified | read, write |
+| `species` |  | refs | article | unverified, kind inferred | read-only |
 | `taboos` | Common Taboos | text (BBCode) |  | verified | read, write |
 | `technologicalLevel` | Average Technological Levels | text (BBCode) |  | verified | read, write |
 | `unisexnames` | Unisex Names | text (BBCode) |  | verified | read, write |
+
+## formation
+
+Military formation template. Probed: unknown fields are refused.
+
+| Field | Label | Kind | Links to | Status | Access |
+| --- | --- | --- | --- | --- | --- |
+| `children` |  | refs | article | unverified, kind inferred | read-only |
+| `dateOfDissolutionDate` |  | date |  | unverified, kind inferred | read-only |
+| `dateOfFoundingDate` |  | date |  | unverified, kind inferred | read-only |
+| `dissolutionDate` | Dissolution Date | string |  | verified | read, write |
+| `equipment` | Equipment | text (BBCode) |  | verified | read, write |
+| `flag` |  | ref | image | unverified, kind inferred | read-only |
+| `foundingDate` | Founding Date | string |  | verified | read, write |
+| `logistics` | Logistical Support | text (BBCode) |  | verified | read, write |
+| `loyalties` | Historical Loyalties | text (BBCode) |  | verified | read, write |
+| `manpower` | Manpower | text (BBCode) |  | verified | read, write |
+| `parent` |  | ref | article | verified | read, write |
+| `recruitment` | Recruitment | text (BBCode) |  | verified | read, write |
+| `relatedorganizations` |  | refs | article | unverified, kind inferred | read-only |
+| `relatedranks` |  | refs | article | unverified, kind inferred | read-only |
+| `structure` | Command Structure | text (BBCode) |  | verified | read, write |
+| `support` | Auxilia | text (BBCode) |  | verified | read, write |
+| `tactics` | Tactics | text (BBCode) |  | verified | read, write |
+| `training` | Training | text (BBCode) |  | verified | read, write |
+| `trainingLevel` |  | string |  | verified | read, write |
+| `type` |  | string |  | verified | read, write |
+| `units` |  | refs | article | unverified, kind inferred | read-only |
+| `upkeep` | Upkeep | text (BBCode) |  | verified | read, write |
+| `vehicles` | Vehicles | text (BBCode) |  | verified | read, write |
+| `vehiclesUsed` |  | refs | article | unverified, kind inferred | read-only |
+| `veterancy` |  | string |  | verified | read, write |
+| `weaponry` | Weaponry | text (BBCode) |  | verified | read, write |
 
 ## item
 
@@ -334,6 +369,7 @@ Location template (the only template the spec documents). Probed in the E1 types
 | `architecture` |  | text (BBCode) |  | verified, kind inferred | read, write |
 | `areaSize` |  | string |  | verified, kind inferred | read, write |
 | `assets` |  | text (BBCode) |  | verified, kind inferred | read, write |
+| `children` |  | refs | article | unverified, kind inferred | read-only |
 | `climate` | Climate | text (BBCode) |  | verified | read, write |
 | `conflicts` |  | refs | article | unverified, kind inferred | read-only |
 | `constructed` |  | string |  | verified, kind inferred | read, write |
@@ -380,12 +416,15 @@ Location template (the only template the spec documents). Probed in the E1 types
 | `purpose` |  | text (BBCode) |  | verified, kind inferred | read, write |
 | `rank` |  | ref | article | verified | read, write |
 | `ranks` |  | refs | article | unverified, kind inferred | read-only |
+| `rituals` |  | refs | article | unverified, kind inferred | read-only |
 | `ruined` |  | string |  | verified, kind inferred | read, write |
 | `sensory` |  | text (BBCode) |  | verified, kind inferred | read, write |
+| `species` |  | refs | article | unverified, kind inferred | read-only |
 | `tourism` | Tourism | text (BBCode) |  | verified | read, write |
 | `type` |  | ref | internal ID | verified | read, write |
 | `valuables` |  | text (BBCode) |  | verified, kind inferred | read, write |
 | `vehicle` |  | ref | article | verified, kind inferred | read, write |
+| `vehiclesPresent` |  | refs | article | unverified, kind inferred | read-only |
 
 ## material
 
@@ -546,11 +585,13 @@ Quirk: `type` needs an internal type ID; a type name is silently ignored.
 | `legislative` | Legislative Body | text (BBCode) |  | verified | read, write |
 | `locations` |  | refs | article | unverified, kind inferred | read-only |
 | `manufactureditems` |  | refs | article | unverified, kind inferred | read-only |
+| `manufacturedvehicles` |  | refs | article | unverified, kind inferred | read-only |
 | `military` | Military | text (BBCode) |  | verified | read, write |
 | `motto` | Motto / Slogan / Axiom | string |  | verified | read, write |
 | `mythos` | Mythology | text (BBCode) |  | verified | read, write |
 | `myths` |  | refs | article | unverified, kind inferred | read-only |
 | `neighbors` |  | refs | article | unverified, kind inferred | read-only |
+| `organizationformations` |  | refs | article | unverified, kind inferred | read-only |
 | `organizationranks` |  | refs | article | unverified, kind inferred | read-only |
 | `origins` | Origins | text (BBCode) |  | verified | read, write |
 | `otherpeople` |  | refs | article | unverified, kind inferred | read-only |
@@ -569,6 +610,7 @@ Quirk: `type` needs an internal type ID; a type name is silently ignored.
 | `sects` | Sects | text (BBCode) |  | verified | read, write |
 | `showDiplomacy` |  | boolean |  | verified | read, write |
 | `signeddocuments` |  | refs | article | unverified, kind inferred | read-only |
+| `spells` |  | refs | article | unverified, kind inferred | read-only |
 | `statereligion` |  | ref | article | verified | read, write |
 | `structure` | Structure | text (BBCode) |  | verified | read, write |
 | `successors` |  | refs | article | unverified, kind inferred | read-only |
@@ -576,8 +618,10 @@ Quirk: `type` needs an internal type ID; a type name is silently ignored.
 | `tenets` | Tenets of Faith | text (BBCode) |  | verified | read, write |
 | `territory` | Territory | text (BBCode) |  | verified | read, write |
 | `tradeAndTransport` | Trade & Transport | text (BBCode) |  | verified | read, write |
+| `traditions` |  | refs | article | unverified, kind inferred | read-only |
 | `trainingLevel` |  | string |  | verified | read, write |
 | `type` |  | ref | internal ID | verified | read, write |
+| `vehicles` |  | refs | article | unverified, kind inferred | read-only |
 | `veterancy` |  | string |  | verified | read, write |
 | `worship` | Worship | text (BBCode) |  | verified | read, write |
 
@@ -601,6 +645,7 @@ Person (character) template. Probed: unknown fields are refused.
 | `classification` | Classification | string |  | verified | read, write |
 | `clothing` | Apparel & Accessories | text (BBCode) |  | verified | read, write |
 | `codes` | Holy Books Codes | text (BBCode) |  | verified | read, write |
+| `conditions` |  | refs | article | unverified, kind inferred | read-only |
 | `createditems` |  | refs | article | unverified, kind inferred | read-only |
 | `currentLocation` |  | ref | article | verified | read, write |
 | `currentRanks` |  | refs | article | unverified, kind inferred | read-only |
@@ -628,6 +673,7 @@ Person (character) template. Probed: unknown fields are refused.
 | `familyorganization` |  | ref | article | verified | read, write |
 | `firstHeldRanks` |  | refs | article | unverified, kind inferred | read-only |
 | `firstname` | Given Name | string |  | verified | read, write |
+| `foundedLocations` |  | refs | article | unverified, kind inferred | read-only |
 | `gender` | Gender | string |  | verified | read, write |
 | `genderidentity` | Gender Identity | text (BBCode) |  | verified | read, write |
 | `ggmbiography` |  | text (BBCode) |  | verified, kind inferred | read, write |
@@ -662,6 +708,7 @@ Person (character) template. Probed: unknown fields are refused.
 | `hair` | Hair | string |  | verified | read, write |
 | `height` | Height | string |  | verified | read, write |
 | `heldItems` |  | refs | article | unverified, kind inferred | read-only |
+| `hideRelationshipsSection` |  | boolean |  | unverified, kind inferred | read-only |
 | `hobbies` | Pets & Hobbies | text (BBCode) |  | verified | read, write |
 | `holidays` | Holidays | text (BBCode) |  | verified | read, write |
 | `holysymbols` | Divine Symbols Sigils | text (BBCode) |  | verified | read, write |
@@ -688,7 +735,7 @@ Person (character) template. Probed: unknown fields are refused.
 | `parentAdopting1` |  | ref | article | verified, kind inferred | read, write |
 | `parentAdopting2` |  | ref | article | verified, kind inferred | read, write |
 | `parentBiological1` |  | ref | article | verified | read, write |
-| `parentBiological2` |  | ref | article | verified, kind inferred | read, write |
+| `parentBiological2` |  | ref | article | verified | read, write |
 | `parentSurrogate` |  | ref | article | verified, kind inferred | read, write |
 | `pastRanks` |  | refs | article | unverified, kind inferred | read-only |
 | `perceptionPhysical` |  | text (BBCode) |  | verified, kind inferred | read, write |
@@ -715,6 +762,7 @@ Person (character) template. Probed: unknown fields are refused.
 | `savviesIneptitudes` | Savvies & Ineptitudes | text (BBCode) |  | verified | read, write |
 | `sex` | Sex | string |  | verified | read, write |
 | `sexuality` | Sexuality | text (BBCode) |  | verified | read, write |
+| `showFamilyTree` |  | boolean |  | unverified, kind inferred | read-only |
 | `skin` | Skin/Feathers/Fur Pigmentation | string |  | verified | read, write |
 | `socialAptitude` | Social Aptitude | text (BBCode) |  | verified | read, write |
 | `specialAbilities` | Special Abilities | text (BBCode) |  | verified | read, write |
@@ -726,6 +774,7 @@ Person (character) template. Probed: unknown fields are refused.
 | `tenets` | Tenets of Faith | text (BBCode) |  | verified | read, write |
 | `titles` | Titles | text (BBCode) |  | verified | read, write |
 | `vehicle` |  | ref | article | verified | read, write |
+| `vehicles` |  | refs | article | unverified, kind inferred | read-only |
 | `vices` | Vices & Flaws | text (BBCode) |  | verified | read, write |
 | `virtues` | Virtues & Perks | text (BBCode) |  | verified | read, write |
 | `wealth` | Wealth | text (BBCode) |  | verified | read, write |
@@ -860,6 +909,7 @@ Rank (title) template. Probed: unknown fields are refused.
 | `professions` |  | refs | article | unverified, kind inferred | read-only |
 | `qualifications` | Qualifications | text (BBCode) |  | verified | read, write |
 | `rankCreation` | Creation | string |  | verified | read, write |
+| `rankformations` |  | refs | article | unverified, kind inferred | read-only |
 | `rankStatus` | Status | string |  | verified | read, write |
 | `relatedlocations` |  | refs | article | unverified, kind inferred | read-only |
 | `relatedorganizations` |  | refs | article | unverified, kind inferred | read-only |
@@ -869,12 +919,28 @@ Rank (title) template. Probed: unknown fields are refused.
 | `type` |  | string |  | verified | read, write |
 | `weight` |  | integer |  | verified | read, write |
 
+## ritual
+
+Ritual (tradition) template. Probed: unknown fields are refused.
+
+| Field | Label | Kind | Links to | Status | Access |
+| --- | --- | --- | --- | --- | --- |
+| `components` | Components and Tools | text (BBCode) |  | verified | read, write |
+| `ethnicities` |  | refs | article | unverified, kind inferred | read-only |
+| `execution` | Execution | text (BBCode) |  | verified | read, write |
+| `importantLocations` |  | refs | article | unverified, kind inferred | read-only |
+| `location` |  | ref | article | verified | read, write |
+| `observance` | Observance | text (BBCode) |  | verified | read, write |
+| `organizations` |  | refs | article | unverified, kind inferred | read-only |
+| `participants` | Participants & Key Roles | text (BBCode) |  | verified | read, write |
+
 ## settlement
 
 Settlement template. Probed: unknown fields are refused.
 
 | Field | Label | Kind | Links to | Status | Access |
 | --- | --- | --- | --- | --- | --- |
+| `additionalRulers` |  | refs | article | unverified, kind inferred | read-only |
 | `alterations` |  | text (BBCode) |  | verified, kind inferred | read, write |
 | `alternativename` |  | string |  | verified, kind inferred | read, write |
 | `architecture` |  | text (BBCode) |  | verified, kind inferred | read, write |
@@ -898,10 +964,12 @@ Settlement template. Probed: unknown fields are refused.
 | `effects` |  | text (BBCode) |  | verified, kind inferred | read, write |
 | `entries` |  | text (BBCode) |  | verified, kind inferred | read, write |
 | `florafauna` |  | text (BBCode) |  | verified, kind inferred | read, write |
+| `founders` |  | refs | article | unverified, kind inferred | read-only |
 | `geography` |  | text (BBCode) |  | verified, kind inferred | read, write |
 | `government` |  | text (BBCode) |  | verified, kind inferred | read, write |
 | `guilds` |  | text (BBCode) |  | verified, kind inferred | read, write |
 | `hazards` |  | text (BBCode) |  | verified, kind inferred | read, write |
+| `importantTraditions` |  | refs | article | unverified, kind inferred | read-only |
 | `includedOrganizations` |  | refs | article | unverified, kind inferred | read-only |
 | `industry` |  | text (BBCode) |  | verified, kind inferred | read, write |
 | `infrastructure` |  | text (BBCode) |  | verified, kind inferred | read, write |
@@ -924,3 +992,164 @@ Settlement template. Probed: unknown fields are refused.
 | `type` |  | ref | internal ID | verified | read, write |
 | `valuables` |  | text (BBCode) |  | verified, kind inferred | read, write |
 | `vehicle` |  | ref | article | verified, kind inferred | read, write |
+
+## species
+
+Species template. Probed: unknown fields are refused.
+
+| Field | Label | Kind | Links to | Status | Access |
+| --- | --- | --- | --- | --- | --- |
+| `anatomy` | Anatomy | text (BBCode) |  | verified | read, write |
+| `ancenstry` | Origin / Ancestry | string |  | verified | read, write |
+| `averageHeight` | Average Height | string |  | verified | read, write |
+| `averageIntelligence` | Average Intelligence | text (BBCode) |  | verified | read, write |
+| `averageLength` | Average Length | string |  | verified | read, write |
+| `averagePhysique` | Average Physique | string |  | verified | read, write |
+| `averageWeight` | Average Weight | string |  | verified | read, write |
+| `beautyIdeals` | Beauty Ideals | text (BBCode) |  | verified | read, write |
+| `behaviour` | Behavior | text (BBCode) |  | verified | read, write |
+| `biocycle` | Biological Cycle | text (BBCode) |  | verified | read, write |
+| `children` |  | refs | article | unverified, kind inferred | read-only |
+| `conditions` |  | refs | article | unverified, kind inferred | read-only |
+| `conservation` | Conservation Status | string |  | verified | read, write |
+| `courtshipIdeals` | Courtship Ideals | text (BBCode) |  | verified | read, write |
+| `culture` | Culture & Cultural Heritage | text (BBCode) |  | verified | read, write |
+| `customs` | Common Customs, Traditions and Rituals | text (BBCode) |  | verified | read, write |
+| `datasheet` |  | ref | block | unverified, kind inferred | read-only |
+| `diet` | Dietary Needs & Habits | text (BBCode) |  | verified | read, write |
+| `discoverer` |  | ref | article | verified | read, write |
+| `domestication` | Domestication | text (BBCode) |  | verified | read, write |
+| `dresscode` | Common Dress Code | text (BBCode) |  | verified | read, write |
+| `ecology` | Ecology & Habitats | text (BBCode) |  | verified | read, write |
+| `ethnicities` |  | refs | article | unverified, kind inferred | read-only |
+| `etiquette` | Common Etiquette Rules | text (BBCode) |  | verified | read, write |
+| `facialCharacteristics` | Facial Characteristics | text (BBCode) |  | verified | read, write |
+| `firstnamesFemale` |  | text (BBCode) |  | unverified, kind inferred | read-only |
+| `firstnamesMale` |  | text (BBCode) |  | unverified, kind inferred | read-only |
+| `genderIdeals` | Gender Ideals | text (BBCode) |  | verified | read, write |
+| `genetics` | Genetics & Reproduction | text (BBCode) |  | verified | read, write |
+| `geographicalOrigin` | Geographic Origin and Distribution | text (BBCode) |  | verified | read, write |
+| `growthrate` | Growth Rate & Stages | text (BBCode) |  | verified | read, write |
+| `historicalFigures` | Historical Figures | text (BBCode) |  | verified | read, write |
+| `interspeciesRelations` | Interspecies Relations and Assumptions | text (BBCode) |  | verified | read, write |
+| `isExtinct` |  | boolean |  | unverified, kind inferred | read-only |
+| `isIntelligent` |  | boolean |  | unverified, kind inferred | read-only |
+| `isSentient` |  | boolean |  | unverified, kind inferred | read-only |
+| `languages` | Major Language Groups and Dialects | text (BBCode) |  | verified | read, write |
+| `lastnames` |  | text (BBCode) |  | unverified, kind inferred | read-only |
+| `lifespan` | Lifespan | string |  | verified | read, write |
+| `locations` |  | refs | article | unverified, kind inferred | read-only |
+| `majorOrganizations` | Major Organizations | text (BBCode) |  | verified | read, write |
+| `majorReligions` |  | text (BBCode) |  | unverified, kind inferred | read-only |
+| `materials` |  | refs | article | unverified, kind inferred | read-only |
+| `myths` |  | refs | article | unverified, kind inferred | read-only |
+| `mythsAndLegends` | Common Myths and Legends | text (BBCode) |  | verified | read, write |
+| `namingTraditions` | Naming Traditions | text (BBCode) |  | verified | read, write |
+| `parents` |  | refs | article | unverified, kind inferred | read-only |
+| `people` |  | refs | article | unverified, kind inferred | read-only |
+| `perception` | Perception and Sensory Capabilities | text (BBCode) |  | verified | read, write |
+| `portrait` |  | ref | image | verified | read, write |
+| `relatedOrganizations` |  | refs | article | unverified, kind inferred | read-only |
+| `relatedTechnologies` |  | refs | article | unverified, kind inferred | read-only |
+| `relationshipsIdeals` | Relationship Ideals | text (BBCode) |  | verified | read, write |
+| `skinHairColor` | Body Tint, Coloring and Markings | string |  | verified | read, write |
+| `socialstructure` | Social Structure | text (BBCode) |  | verified | read, write |
+| `symbiotic` | Symbiotic and Parasitic Organisms | text (BBCode) |  | verified | read, write |
+| `taboos` | Common Taboos | text (BBCode) |  | verified | read, write |
+| `technologicalLevel` | Average Technological Level | text (BBCode) |  | verified | read, write |
+| `traits` | Biological Traits | text (BBCode) |  | verified | read, write |
+| `trinominal` | Scientific Name | string |  | verified | read, write |
+| `uses` | Uses, Products & Exploitation | text (BBCode) |  | verified | read, write |
+
+## spell
+
+Spell template. Probed: unknown fields are refused.
+
+| Field | Label | Kind | Links to | Status | Access |
+| --- | --- | --- | --- | --- | --- |
+| `castingtime` | Casting Time | string |  | verified | read, write |
+| `deity` |  | ref | article | verified | read, write |
+| `discipline` | Related Discipline | string |  | verified | read, write |
+| `discovery` | Discovery | text (BBCode) |  | verified | read, write |
+| `duration` | Effect Duration | string |  | verified | read, write |
+| `effect` | Effect | text (BBCode) |  | verified | read, write |
+| `element` | Related Element | string |  | verified | read, write |
+| `gestures` | Gestures & Rituals | text (BBCode) |  | verified | read, write |
+| `level` | Level | string |  | verified | read, write |
+| `manifestation` | Manifestation | text (BBCode) |  | verified | read, write |
+| `material` | Material Components | text (BBCode) |  | verified | read, write |
+| `relatedorganizations` |  | refs | article | unverified, kind inferred | read-only |
+| `restrictions` | Applied Restriction | string |  | verified | read, write |
+| `school` | Related School | string |  | verified | read, write |
+| `sideeffects` | Side/Secondary Effects | text (BBCode) |  | verified | read, write |
+| `source` | Source | text (BBCode) |  | verified | read, write |
+| `spellrange` | Range | string |  | verified | read, write |
+
+## technology
+
+Technology template. Probed: unknown fields are refused.
+
+| Field | Label | Kind | Links to | Status | Access |
+| --- | --- | --- | --- | --- | --- |
+| `access` | Access/Availability | text (BBCode) |  | verified | read, write |
+| `children` |  | refs | article | unverified, kind inferred | read-only |
+| `complexity` | Complexity | text (BBCode) |  | verified | read, write |
+| `discovery` | Discovery | text (BBCode) |  | verified | read, write |
+| `inventor` | Inventor | text (BBCode) |  | verified | read, write |
+| `items` |  | refs | article | unverified, kind inferred | read-only |
+| `manufacturing` | Manufacturing | text (BBCode) |  | verified | read, write |
+| `materials` |  | refs | article | unverified, kind inferred | read-only |
+| `parents` |  | refs | article | unverified, kind inferred | read-only |
+| `professions` |  | refs | article | unverified, kind inferred | read-only |
+| `relatedSpecies` |  | refs | article | unverified, kind inferred | read-only |
+| `socialImpact` | Social Impact | text (BBCode) |  | verified | read, write |
+| `usedInVehicles` |  | refs | article | unverified, kind inferred | read-only |
+| `utility` | Utility | text (BBCode) |  | verified | read, write |
+
+## vehicle
+
+Vehicle template. Probed: unknown fields are refused.
+
+| Field | Label | Kind | Links to | Status | Access |
+| --- | --- | --- | --- | --- | --- |
+| `armament` | Weapons & Armament | text (BBCode) |  | verified | read, write |
+| `beam` | Width | string |  | verified | read, write |
+| `cargocapacity` | Cargo & Passenger Capacity | string |  | verified | read, write |
+| `children` |  | refs | article | unverified, kind inferred | read-only |
+| `class` |  | string |  | unverified, kind inferred | read-only |
+| `communication` | Communication Tools & Systems | text (BBCode) |  | verified | read, write |
+| `compliment` | Complement / Crew | string |  | verified | read, write |
+| `crew` |  | refs | article | unverified, kind inferred | read-only |
+| `datasheet` |  | ref | block | unverified, kind inferred | read-only |
+| `dateOfCreationDate` |  | date |  | unverified, kind inferred | read-only |
+| `dateOfDecommissionDate` |  | date |  | unverified, kind inferred | read-only |
+| `dateOfDestructionDate` |  | date |  | unverified, kind inferred | read-only |
+| `defenses` | Armor and Defense | text (BBCode) |  | verified | read, write |
+| `designation` | Designation | string |  | verified | read, write |
+| `hangar` | Hangars & Docked Vessels | text (BBCode) |  | verified | read, write |
+| `height` | Height | string |  | verified | read, write |
+| `length` | Length | string |  | verified | read, write |
+| `manufacturer` |  | ref | article | verified | read, write |
+| `militaryFormationsUsage` |  | refs | article | unverified, kind inferred | read-only |
+| `motto` | Motto | string |  | verified | read, write |
+| `myths` |  | refs | article | unverified, kind inferred | read-only |
+| `nickname` | Nickname | string |  | verified | read, write |
+| `organization` |  | ref | article | verified | read, write |
+| `owner` |  | ref | article | verified | read, write |
+| `parent` |  | ref | article | verified | read, write |
+| `portrait` |  | ref | image | verified | read, write |
+| `power` | Power Generation | text (BBCode) |  | verified | read, write |
+| `price` | Price | string |  | verified | read, write |
+| `professions` |  | refs | article | unverified, kind inferred | read-only |
+| `propulsion` | Propulsion | text (BBCode) |  | verified | read, write |
+| `rarity` | Rarity | string |  | verified | read, write |
+| `rooms` |  | refs | article | unverified, kind inferred | read-only |
+| `sensors` | Sensors | text (BBCode) |  | verified | read, write |
+| `speed` | Speed | string |  | verified | read, write |
+| `systems` | Additional & Auxiliary Systems | text (BBCode) |  | verified | read, write |
+| `technologiesUsed` |  | refs | article | unverified, kind inferred | read-only |
+| `vehicleCreationDate` | Creation Date | string |  | verified | read, write |
+| `vehicleDecommissionDate` | Decommission Date | string |  | verified | read, write |
+| `vehicleDestructionDate` |  | string |  | verified | read, write |
+| `vehicleLocation` |  | ref | article | verified | read, write |
+| `weight` | Weight | string |  | verified | read, write |

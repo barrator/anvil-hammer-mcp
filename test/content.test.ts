@@ -302,8 +302,8 @@ describe("layouts seen live", () => {
     const data = seedData();
     data.articles.push({
       id: "article-edit-0009",
-      title: "Invented Species",
-      templateType: "species",
+      title: "Invented Report",
+      templateType: "report",
       world: { id: EDIT_WORLD, title: "Testland Gamma", entityClass: "World" },
       history: "[p]Origines.[/p]\n[ul]\n- un\n-- deux\n[/ul]",
       updateDate: { date: "2026-07-09 10:00:00.000000" },

@@ -55,7 +55,7 @@ const inverse = (of: string) =>
   });
 /** Why a field seen in the stage H probe stays read-only. */
 const NOT_CONFIRMED =
-  "it was seen in real responses (stage H probe), but no live write has confirmed that World Anvil stores it; it becomes writable only on a real need, once a live write test does.";
+  "it was seen in real responses (template probe), but no live write has confirmed that World Anvil stores it; it becomes writable only on a real need, once a live write test does.";
 /** List of links seen in real responses (stage H probe): read-only until a live write confirms it. */
 const seenLinks = () =>
   base({
@@ -63,7 +63,7 @@ const seenLinks = () =>
     refType: "article",
     writable: false,
     writeRefusal: NOT_CONFIRMED,
-    note: "List of links seen in real responses (stage H probe). Read-only until a live write confirms it.",
+    note: "List of links seen in real responses (template probe). Read-only until a live write confirms it.",
   });
 /** Date object returned beside the template's date written as text (always empty in the probe): read-only. */
 const dateObject = () =>
@@ -71,7 +71,16 @@ const dateObject = () =>
     kind: "date",
     writable: false,
     writeRefusal: NOT_CONFIRMED,
-    note: "Date object seen empty in real responses (stage H probe); the template's date written as text is the field to use. Read-only.",
+    note: "Date object seen empty in real responses (template probe); the template's date written as text is the field to use. Read-only.",
+  });
+/** Field seen without a value, or a flag only seen on read: read-only until a live write confirms it. */
+const seenOnly = (kind: FieldDef["kind"], extra: Partial<FieldDef> = {}) =>
+  base({
+    kind,
+    writable: false,
+    writeRefusal: NOT_CONFIRMED,
+    note: "Returned by World Anvil (template probe), never confirmed by a live write. Read-only.",
+    ...extra,
   });
 /** Link to an element type this server does not know (stage H probe): read-only. */
 const unknownLink = (to: string) =>
@@ -821,6 +830,228 @@ const prose: Record<string, FieldDef> = {
   sidenotes: text(),
 };
 
+// Stage I probe (2026-12-25): the six templates whose discovery articles were empty in stage H.
+const formation: Record<string, FieldDef> = {
+  children: inverse("articles that name this one as their parent"),
+  dateOfDissolutionDate: dateObject(),
+  dateOfFoundingDate: dateObject(),
+  dissolutionDate: short("Date written as text."),
+  equipment: text(),
+  flag: seenOnly("ref", { refType: "image" }),
+  foundingDate: short("Date written as text."),
+  logistics: text(),
+  loyalties: text(),
+  manpower: text(),
+  parent: link(),
+  recruitment: text(),
+  relatedorganizations: seenLinks(),
+  relatedranks: seenLinks(),
+  structure: text(),
+  support: text(),
+  tactics: text(),
+  training: text(),
+  trainingLevel: short(),
+  type: short(),
+  units: seenLinks(),
+  upkeep: text(),
+  vehicles: text(),
+  vehiclesUsed: seenLinks(),
+  veterancy: short(),
+  weaponry: text(),
+};
+
+const ritual: Record<string, FieldDef> = {
+  components: text(),
+  ethnicities: seenLinks(),
+  execution: text(),
+  importantLocations: seenLinks(),
+  location: link(),
+  observance: text(),
+  organizations: seenLinks(),
+  participants: text(),
+};
+
+const species: Record<string, FieldDef> = {
+  anatomy: text(),
+  ancenstry: short(),
+  averageHeight: short(),
+  averageIntelligence: text(),
+  averageLength: short(),
+  averagePhysique: short(),
+  averageWeight: short(),
+  beautyIdeals: text(),
+  behaviour: text(),
+  biocycle: text(),
+  children: inverse("articles that name this one as their parent"),
+  conditions: seenLinks(),
+  conservation: short(),
+  courtshipIdeals: text(),
+  culture: text(),
+  customs: text(),
+  datasheet: seenOnly("ref", { refType: "block" }),
+  diet: text(),
+  discoverer: link(),
+  domestication: text(),
+  dresscode: text(),
+  ecology: text(),
+  ethnicities: seenLinks(),
+  etiquette: text(),
+  facialCharacteristics: text(),
+  firstnamesFemale: seenOnly("string", { bbcode: true }),
+  firstnamesMale: seenOnly("string", { bbcode: true }),
+  genderIdeals: text(),
+  genetics: text(),
+  geographicalOrigin: text(),
+  growthrate: text(),
+  historicalFigures: text(),
+  interspeciesRelations: text(),
+  isExtinct: seenOnly("boolean"),
+  isIntelligent: seenOnly("boolean"),
+  isSentient: seenOnly("boolean"),
+  languages: text(),
+  lastnames: seenOnly("string", { bbcode: true }),
+  lifespan: short(),
+  locations: seenLinks(),
+  majorOrganizations: text(),
+  majorReligions: seenOnly("string", { bbcode: true }),
+  materials: seenLinks(),
+  myths: seenLinks(),
+  mythsAndLegends: text(),
+  namingTraditions: text(),
+  parents: seenLinks(),
+  people: seenLinks(),
+  perception: text(),
+  portrait: image(),
+  relatedOrganizations: seenLinks(),
+  relatedTechnologies: seenLinks(),
+  relationshipsIdeals: text(),
+  skinHairColor: short(),
+  socialstructure: text(),
+  symbiotic: text(),
+  taboos: text(),
+  technologicalLevel: text(),
+  traits: text(),
+  trinominal: short(),
+  uses: text(),
+};
+
+const spell: Record<string, FieldDef> = {
+  castingtime: short(),
+  deity: link(),
+  discipline: short(),
+  discovery: text(),
+  duration: short(),
+  effect: text(),
+  element: short(),
+  gestures: text(),
+  level: short(),
+  manifestation: text(),
+  material: text(),
+  relatedorganizations: seenLinks(),
+  restrictions: short(),
+  school: short(),
+  sideeffects: text(),
+  source: text(),
+  spellrange: short(),
+};
+
+const technology: Record<string, FieldDef> = {
+  access: text(),
+  children: inverse("articles that name this one as their parent"),
+  complexity: text(),
+  discovery: text(),
+  inventor: text(),
+  items: seenLinks(),
+  manufacturing: text(),
+  materials: seenLinks(),
+  parents: seenLinks(),
+  professions: seenLinks(),
+  relatedSpecies: seenLinks(),
+  socialImpact: text(),
+  usedInVehicles: seenLinks(),
+  utility: text(),
+};
+
+const vehicle: Record<string, FieldDef> = {
+  armament: text(),
+  beam: short(),
+  cargocapacity: short(),
+  children: inverse("articles that name this one as their parent"),
+  class: seenOnly("string"),
+  communication: text(),
+  compliment: short(),
+  crew: seenLinks(),
+  datasheet: seenOnly("ref", { refType: "block" }),
+  dateOfCreationDate: dateObject(),
+  dateOfDecommissionDate: dateObject(),
+  dateOfDestructionDate: dateObject(),
+  defenses: text(),
+  designation: short(),
+  hangar: text(),
+  height: short(),
+  length: short(),
+  manufacturer: link(),
+  militaryFormationsUsage: seenLinks(),
+  motto: short(),
+  myths: seenLinks(),
+  nickname: short(),
+  organization: link(),
+  owner: link(),
+  parent: link(),
+  portrait: image(),
+  power: text(),
+  price: short(),
+  professions: seenLinks(),
+  propulsion: text(),
+  rarity: short(),
+  rooms: seenLinks(),
+  sensors: text(),
+  speed: short(),
+  systems: text(),
+  technologiesUsed: seenLinks(),
+  vehicleCreationDate: short("Date written as text."),
+  vehicleDecommissionDate: short("Date written as text."),
+  vehicleDestructionDate: short("Date written as text."),
+  vehicleLocation: link(),
+  weight: short(),
+};
+
+// Stage I probe: more fields seen on templates already known, read-only.
+Object.assign(condition, {
+  people: seenLinks(),
+});
+Object.assign(ethnicity, {
+  species: seenLinks(),
+});
+Object.assign(location, {
+  children: inverse("articles that name this one as their parent"),
+  rituals: seenLinks(),
+  species: seenLinks(),
+  vehiclesPresent: seenLinks(),
+});
+Object.assign(organization, {
+  manufacturedvehicles: seenLinks(),
+  organizationformations: seenLinks(),
+  spells: seenLinks(),
+  traditions: seenLinks(),
+  vehicles: seenLinks(),
+});
+Object.assign(person, {
+  conditions: seenLinks(),
+  foundedLocations: seenLinks(),
+  hideRelationshipsSection: seenOnly("boolean"),
+  showFamilyTree: seenOnly("boolean"),
+  vehicles: seenLinks(),
+});
+Object.assign(rank, {
+  rankformations: seenLinks(),
+});
+Object.assign(settlement, {
+  additionalRulers: seenLinks(),
+  founders: seenLinks(),
+  importantTraditions: seenLinks(),
+});
+
 const RAW_TEMPLATES: Record<string, TemplateDef> = {
   person: { description: "Person (character) template.", probed: true, fields: person },
   organization: {
@@ -866,6 +1097,12 @@ const RAW_TEMPLATES: Record<string, TemplateDef> = {
   plot: { description: "Plot template.", probed: true, fields: plot },
   profession: { description: "Profession template.", probed: true, fields: profession },
   prose: { description: "Prose template.", probed: true, fields: prose },
+  formation: { description: "Military formation template.", probed: true, fields: formation },
+  ritual: { description: "Ritual (tradition) template.", probed: true, fields: ritual },
+  species: { description: "Species template.", probed: true, fields: species },
+  spell: { description: "Spell template.", probed: true, fields: spell },
+  technology: { description: "Technology template.", probed: true, fields: technology },
+  vehicle: { description: "Vehicle template.", probed: true, fields: vehicle },
 };
 
 /** Every template, its fields carrying the editor's labels (labels.ts). */

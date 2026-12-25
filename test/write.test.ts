@@ -113,11 +113,34 @@ describe("field validation", () => {
     const r = await call("wa_create_article", {
       world_id: EDIT_WORLD,
       title: "Place",
-      template: "species",
-      fields: { lifespan: "long" },
+      template: "report",
+      fields: { period: "long" },
     });
     expect(r.isError, r.text).toBe(false);
     expect(r.text).toContain("template not probed yet, fields unverified, check the read-back");
+  });
+
+  it("checks a template of the stage I probe: Markdown converted, unknown and read-only fields refused", async () => {
+    const { call, fake } = await connect();
+    const species = (fields: Record<string, unknown>) =>
+      call("wa_create_article", {
+        world_id: EDIT_WORLD,
+        title: "Invented Species",
+        template: "species",
+        fields,
+      });
+    for (const fields of [{ wingspan: "wide" }, { firstnamesMale: "Bor" }, { isExtinct: true }]) {
+      const r = await species(fields);
+      expect(r.isError, r.text).toBe(true);
+    }
+    expect(writes(fake.calls)).toHaveLength(0);
+    const ok = await species({ anatomy: "Four **legs**", lifespan: "80 years" });
+    expect(ok.isError, ok.text).toBe(false);
+    expect(ok.text).not.toContain("not probed yet");
+    expect((writes(fake.calls)[0] as { body?: unknown }).body).toMatchObject({
+      anatomy: "[p]Four [b]legs[/b][/p]",
+      lifespan: "80 years",
+    });
   });
 
   it("generic tools warn on unknown fields instead of refusing", async () => {
