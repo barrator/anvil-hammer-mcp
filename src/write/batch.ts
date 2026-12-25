@@ -32,6 +32,7 @@ import {
   updateArticleCall,
   updateCall,
 } from "../tools/ops.js";
+import { canonical } from "./canonical.js";
 import {
   type WriteContext,
   type WriteOutcome,
@@ -63,23 +64,13 @@ export interface OpReport {
   /** Created from a model article: the fields copied from it. */
   copied?: string[];
   warnings?: string[];
+  /** What the user must know before approving this operation. */
+  risks?: string[];
   /** Execution: read-back comparison and backup. */
   stored?: string[];
   ignoredFields?: string[];
   different?: string[];
   backup?: string;
-}
-
-/** JSON with sorted keys: the same list gives the same digest whatever the key order. */
-export function canonical(v: unknown): string {
-  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
-  if (v && typeof v === "object")
-    return `{${Object.keys(v)
-      .sort()
-      .filter((k) => (v as Json)[k] !== undefined)
-      .map((k) => `${JSON.stringify(k)}:${canonical((v as Json)[k])}`)
-      .join(",")}}`;
-  return JSON.stringify(v);
 }
 
 export const batchDigest = (worldId: string, ops: BatchOperation[]) =>
@@ -339,6 +330,10 @@ async function dryRunOne(
     if (o.defaultsApplied.length) report.defaults = o.defaultsApplied;
     if (o.copied) report.copied = o.copied.fields;
   }
+  if (o.risks.length) {
+    plan.risks = o.risks;
+    report.risks = o.risks;
+  }
   if (o.worldId !== worldId)
     throw new ToolError(
       `Refused: this ${o.type} belongs to world ${o.worldId}, not to the batch's world. Nothing was sent.`,
@@ -372,6 +367,7 @@ export function confirmationMessage(worldId: string, pending: PendingBatch): str
   const shownTitles = titles.slice(0, 20).map((t) => (t.length > 80 ? `${t.slice(0, 80)}…` : t));
   const pub = pending.ops.filter((p) => p.makesPublic).length;
   const authors = pending.ops.filter((p) => p.setsAuthor && !p.skip).length;
+  const risks = [...new Set(pending.ops.flatMap((p) => p.risks ?? []))];
   const creates = count("create");
   const updates = count("update");
   return [
@@ -382,6 +378,7 @@ export function confirmationMessage(worldId: string, pending: PendingBatch): str
     ...(authors
       ? [`${authors} of them will be given an author, who may then be able to edit them.`]
       : []),
+    ...risks.map((r) => `RISK: ${r}`),
     ...(creates && !pub ? ["New elements are private and draft."] : []),
     ...(updates ? ["A backup is saved before each update."] : []),
   ].join("\n");

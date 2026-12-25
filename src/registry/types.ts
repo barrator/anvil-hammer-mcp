@@ -56,6 +56,13 @@ export interface FieldDef {
    */
   writeRefusal?: string;
   /**
+   * Writing this field may have consequences the user must know first: it is
+   * never refused, but the user is asked before it is sent (write/risk.ts).
+   */
+  risk?: string;
+  /** Once written, World Anvil may refuse the world's owner any access to the element (some authors). */
+  mayLockOwner?: true;
+  /**
    * Never shown by the read tools (kept in backups): rendered duplicates such as
    * `parsedContent`, and secrets or personal data such as a profile's tokens.
    */

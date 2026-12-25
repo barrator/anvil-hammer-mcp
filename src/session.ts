@@ -36,6 +36,8 @@ export interface PlannedOp {
   makesPublic?: boolean;
   /** The write sets an author. */
   setsAuthor?: boolean;
+  /** Risky fields it writes, with what may happen (shown when the user is asked). */
+  risks?: string[];
   /** The dry run found nothing to change: the execution sends nothing for it. */
   skip?: boolean;
 }
@@ -52,6 +54,8 @@ export interface PendingBatch {
 export class SessionState {
   /** Hash of a dry run's confirmation token → the batch it confirms (used once). */
   readonly batches = new Map<string, PendingBatch>();
+  /** Hash of an approval code → the risky write it approves (used once, write/risk.ts). */
+  readonly approvals = new Map<string, { digest: string; expires: number }>();
   /** `${type}:${id}` → last updateDate seen by this session. */
   readonly updateDates = new Map<string, SeenUpdate>();
   /**

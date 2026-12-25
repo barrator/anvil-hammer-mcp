@@ -32,6 +32,11 @@ export const DEFAULT_CONFIRM_TIMEOUT_SECONDS = 120;
 /** First protocol version without server-initiated requests (MRTR instead). */
 export const FIRST_MRTR_PROTOCOL = "2026-07-28";
 
+/** Nobody answered (no question shown, time out, or the request failed): not the same as a no. */
+export class NoAnswerError extends ToolError {
+  override name = "NoAnswerError";
+}
+
 /** Resolves when the user approved; throws a ToolError otherwise. */
 export type Confirm = (message: string) => Promise<void>;
 
@@ -51,6 +56,7 @@ const SCHEMA = {
 /** What off would do instead of asking, for the refusal after no answer. */
 const WITHOUT_ASKING = {
   batch: "WA_CONFIRM_WITH_USER=off falls back to the token",
+  risk: "the assistant can ask in the conversation instead",
   delete: "WA_CONFIRM_WITH_USER=off deletes without asking (the backup is still saved first)",
 } as const;
 
@@ -79,11 +85,11 @@ export function userConfirmation(
     } catch (err) {
       // Seen with a client that declares elicitation but does not always show the question.
       if (err instanceof McpError && err.code === Number(ErrorCode.RequestTimeout))
-        throw new ToolError(
+        throw new NoAnswerError(
           "The client said it can ask the user, but no answer came. If no question appeared, the client may not " +
             `show it; ${WITHOUT_ASKING[kind]}. Nothing was written.`,
         );
-      throw new ToolError(
+      throw new NoAnswerError(
         "Refused: the user's confirmation could not be obtained (the request to the client failed). Nothing was written.",
       );
     }

@@ -1,4 +1,5 @@
 /** Stage G: wa_batch (dry run, token, execution, budget), user confirmation, sidebar line removal. Offline. */
+import { canonical } from "../src/write/canonical.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SUPPORTED_PROTOCOL_VERSIONS } from "@modelcontextprotocol/sdk/types.js";
