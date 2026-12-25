@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NOT_YET_WRITABLE } from "../src/registry/build.js";
+import { COMPUTED_LISTS, LIVE_LINKS } from "../src/registry/live-links.js";
+import { LIVE_TEMPLATE_WRITES, LIVE_WRITES } from "../src/registry/live-writes.js";
 import { REGISTRY, scopeOf } from "../src/registry/index.js";
 import { LIVE_OBSERVED } from "../src/registry/observed.js";
 import { connect } from "./helpers/setup.js";
@@ -225,7 +227,10 @@ describe("registry", () => {
     const observed = Object.entries(LIVE_OBSERVED).flatMap(([t, o]) =>
       o.fields.map((f) => `${t}.${f}`),
     );
-    expect(verified.sort()).toEqual(observed.sort());
+    const written = Object.entries(LIVE_WRITES).flatMap(([t, w]) =>
+      w.stored.map((e) => `${t}.${typeof e === "string" ? e : e[0]}`),
+    );
+    expect(verified.sort()).toEqual([...new Set([...observed, ...written])].sort());
   });
 
   it("keeps unverified exactly the fields no live run has observed", () => {
@@ -234,10 +239,16 @@ describe("registry", () => {
         .filter(([, f]) => f.status !== "verified")
         .map(([k]) => k)
         .sort();
-    // Seen in real read responses but deliberately unverified and read-only (E1 coverage run).
+    // Seen in real read responses, and no live write stored them (E1 coverage, stage L).
     const seenOnly = (name: string) =>
       Object.entries(REGISTRY[name]!.fields)
-        .filter(([, f]) => f.writeRefusal === NOT_YET_WRITABLE)
+        .filter(
+          ([k, f]) =>
+            f.writeRefusal === NOT_YET_WRITABLE ||
+            LIVE_WRITES[name]?.ignored?.includes(k) ||
+            LIVE_WRITES[name]?.refused?.[k] ||
+            LIVE_WRITES[name]?.untested?.some(([u]) => u === k),
+        )
         .map(([k]) => k)
         .sort();
     // Stage H coverage run: three subscriber group fields seen only on read (not its empty
@@ -256,17 +267,12 @@ describe("registry", () => {
     expect(unverified("article")).toEqual(["histories", "secrets", ...seenOnly("article")].sort());
   });
 
-  it("adds the fields seen in E1 responses as unverified and read-only, refused on write", () => {
+  it("keeps read-only, with a reason, the fields no live write stored", () => {
     const expected: Record<string, string[]> = {
-      category: ["custom2", "custom5", "parsedDescription", "systemMeta", "views"],
-      secret: ["cssClasses", "seeded"],
-      marker: ["geoZ", "isDeleted", "labelDesign", "lineStyle", "type"],
-      image: ["character"],
-      article: ["allowComments", "displaySidebar", "metaTitle", "orgchart", "views"],
-      notebook: ["activeNoteId", "coverSource", "editor", "metadata"],
-      notesection: ["editor"],
-      note: ["editor", "metadata"],
-      chronicle: ["almanac", "description"],
+      category: ["parsedDescription", "systemMeta", "views"],
+      article: ["orgchart", "gallery", "timeline", "views"],
+      notebook: ["coverSource"],
+      chronicle: ["almanac"],
     };
     for (const [type, names] of Object.entries(expected))
       for (const k of names)
@@ -274,14 +280,15 @@ describe("registry", () => {
           status: "unverified",
           source: "probe",
           writable: false,
-          writeRefusal: NOT_YET_WRITABLE,
+          writeRefusal: expect.any(String),
         });
-    expect(
-      Object.keys(REGISTRY.article!.fields).filter((k) => {
-        const f = REGISTRY.article!.fields[k]!;
-        return f.writeRefusal === NOT_YET_WRITABLE;
-      }),
-    ).toHaveLength(39);
+    expect(REGISTRY.article!.fields.timeline!.writeRefusal).toMatch(/belongs to the timeline/);
+    for (const [type, w] of Object.entries(LIVE_WRITES))
+      for (const e of w.stored) {
+        const f = REGISTRY[type]!.fields[typeof e === "string" ? e : e[0]]!;
+        expect(f.writable, `${type}.${String(e)}`).not.toBe(false);
+        expect(f.writeRefusal, `${type}.${String(e)}`).toBeUndefined();
+      }
     // Template fields (and ancestry, descendants: never on a plain article) stay out of the generic fields.
     for (const k of ["ancestry", "descendants", "motto", "demonym"])
       expect(REGISTRY.article!.fields, k).not.toHaveProperty(k);
@@ -291,18 +298,20 @@ describe("registry", () => {
       expect(REGISTRY[t]!.fields.id, t).toMatchObject({ kind: "integer", kindConfirmed: true });
   });
 
-  it("adds the world fields seen in stage H responses as read-only, hiding the access code", () => {
+  it("opens the world settings World Anvil stores, never roles nor the access code", () => {
     const w = REGISTRY.world!.fields;
     const seenOnly = Object.entries(w).filter(([, f]) => f.writeRefusal === NOT_YET_WRITABLE);
-    expect(seenOnly).toHaveLength(105);
+    for (const k of ["owner", "authors", "accessCode", "views"])
+      expect(w[k]!.writable, k).toBe(false);
+    for (const k of ["displayJs", "displayCss", "gatrackingcode", "webhookGlobal", "openSecrets"])
+      expect(w[k]!.risk, k).toBeTruthy();
+    expect(w.metaTitle!.risk).toBeUndefined();
     for (const [k, f] of seenOnly)
       expect(f, k).toMatchObject({ status: "unverified", writable: false });
     expect(w.displayMaps).toMatchObject({ kind: "boolean" });
     expect(w.views).toMatchObject({ kind: "integer" });
     expect(w.accessCode).toMatchObject({ hidden: true });
     expect(w.descriptionParsed).toMatchObject({ hidden: true });
-    // Nothing a person would type stays writable without a live write.
-    expect(w.metaTitle!.writable).toBe(false);
   });
 
   it("knows the history fields wa_upsert_timeline_event will need, as links where they link", () => {
@@ -363,13 +372,25 @@ describe("registry", () => {
     // Fields seen only on read (inverse relations): unverified, read-only, outside the probe list.
     const readOnly = (d: { writable?: false; writeRefusal?: string }) =>
       d.writable === false && d.writeRefusal !== undefined;
+    // Opened by the stage L runs (live-writes.ts), checked with them.
+    const opened = (name: string, k: string) => {
+      const w = LIVE_TEMPLATE_WRITES[name];
+      return (
+        w?.stored.some((e) => (typeof e === "string" ? e : e[0]) === k) ||
+        w?.untested?.some(([u]) => u === k) ||
+        k in (LIVE_LINKS[name] ?? {})
+      );
+    };
     // The five of stages B and E1, the 13 of the stage H probe and the 6 of stage I.
     expect(Object.keys(probe).sort()).toHaveLength(24);
     for (const name of Object.keys(probe)) {
       const t = templates[name]!;
       expect(t.probed, name).toBe(true);
-      const probed = Object.entries(t.fields).filter(([, d]) => !readOnly(d));
-      expect(probed.map(([k]) => k).sort(), name).toEqual([...probe[name]!.fields].sort());
+      const probed = Object.entries(t.fields).filter(([k, d]) => !readOnly(d) && !opened(name, k));
+      expect(probed.map(([k]) => k).sort(), name).toEqual(
+        // Lists World Anvil fills by itself: seen, but refused on write (stage L).
+        probe[name]!.fields.filter((k) => !(k in (COMPUTED_LISTS[name] ?? {}))).sort(),
+      );
       for (const [f, d] of probed) {
         expect(d.status, `${name}.${f}`).toBe("verified");
         expect(d.kindConfirmed, `${name}.${f}`).toBe(f in probe[name]!.kinds ? true : false);
@@ -388,8 +409,7 @@ describe("registry", () => {
     });
     expect(templates.organization!.fields.type).toMatchObject({ refType: "internal" });
     // Location (E1 types run): settlement's fields, plus the lists of links the stage H and I
-    // probes saw on a location (read-only); history stays generic. children is writable on a
-    // settlement only.
+    // probes saw on a location; history stays generic.
     const locationLists = [
       "additionalRulers",
       "conflicts",
@@ -414,7 +434,8 @@ describe("registry", () => {
       ].sort(),
     );
     for (const k of locationLists) {
-      expect(templates.location!.fields[k], k).toMatchObject({ kind: "refs", writable: false });
+      expect(templates.location!.fields[k], k).toMatchObject({ kind: "refs" });
+      expect(templates.location!.fields[k]!.writable !== false, k).toBe(k in LIVE_LINKS.location!);
     }
     expect(templates.location!.fields).not.toHaveProperty("history");
     // Inverse relations seen on hand-made articles: unverified, read-only, refused with the reason.
@@ -424,14 +445,13 @@ describe("registry", () => {
       ["settlement", "includedOrganizations"],
       ["location", "includedOrganizations"],
       ["location", "children"],
-      ["species", "children"],
     ] as const)
       expect(templates[t]!.fields[f], `${t}.${f}`).toMatchObject({
         kind: "refs",
         status: "unverified",
         writable: false,
         writeRefusal: expect.stringMatching(
-          /computed by World Anvil from the links of other articles/,
+          /fills this list from the linked articles: set (person|organization|settlement)\./,
         ),
       });
     // A location may list the organizations linked to it (stage H probe); claiming a capital is a settlement's.
@@ -439,7 +459,7 @@ describe("registry", () => {
     expect(templates.location!.fields.type).toMatchObject({ refType: "internal" });
   });
 
-  it("knows the six templates of the stage I probe, read-only where no value was seen", () => {
+  it("knows the six templates of the stage I probe", () => {
     const t = REGISTRY.article!.templates!;
     const count = (name: string) => Object.keys(t[name]!.fields).length;
     expect(
@@ -447,23 +467,17 @@ describe("registry", () => {
     ).toEqual([26, 8, 61, 17, 14, 41]);
     expect(t.species!.fields.anatomy).toMatchObject({ bbcode: true, label: "Anatomy" });
     expect(t.vehicle!.fields.vehicleLocation).toMatchObject({ kind: "ref", refType: "article" });
-    // Never seen filled, or only a flag seen on read.
+    // Written, read back and put back by the stage L runs.
     for (const [name, f] of [
       ["formation", "flag"],
       ["species", "firstnamesFemale"],
       ["species", "isExtinct"],
-      ["species", "relatedTechnologies"],
       ["vehicle", "class"],
-      ["vehicle", "datasheet"],
       ["person", "showFamilyTree"],
-      ["organization", "organizationformations"],
-      ["rank", "rankformations"],
-    ] as const)
-      expect(t[name]!.fields[f], `${name}.${f}`).toMatchObject({
-        status: "unverified",
-        writable: false,
-        writeRefusal: expect.stringMatching(/no live write has confirmed/),
-      });
+    ] as const) {
+      expect(t[name]!.fields[f], `${name}.${f}`).toMatchObject({ status: "verified" });
+      expect(t[name]!.fields[f]!.writable, `${name}.${f}`).not.toBe(false);
+    }
     // Values chosen in a list are not labels; one label of the probe was a duplicate.
     for (const [name, f] of [
       ["formation", "type"],

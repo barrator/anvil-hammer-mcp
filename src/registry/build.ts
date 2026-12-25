@@ -78,23 +78,21 @@ export const settableAuthor = (): FieldDef =>
     note: "The world's owner or one of its co-authors, by username or user ID. World Anvil accepts any user, so this server checks it.",
   });
 
-/** An author this server does not change, with the reason (stage K). */
-const lockedAuthor = (reason: string): FieldDef =>
-  spec("ref", {
-    refType: "user",
-    writable: false,
-    writeRefusal: `${reason} Change it on the site.`,
-    note: `Read only: ${reason}`,
-  });
+/** An author that may cost the owner their access to the element (stages K and L). */
+const riskyAuthor = (risk: string): FieldDef => ({
+  ...settableAuthor(),
+  risk,
+  mayLockOwner: true,
+});
 
 /** Types that World Anvil closes to the world's owner once they have another author. */
 export const lockingAuthor = (what: string): FieldDef =>
-  lockedAuthor(
-    `once a ${what} has another author, World Anvil's API refuses the world's owner any access to it: it can no longer be read, changed, given back or deleted (seen live, stage K).`,
+  riskyAuthor(
+    `once a ${what} has another author, World Anvil's API refuses the world's owner any access to it: this account can no longer read, change, take back or delete it (seen live, stage K).`,
   );
 
 export const untestedAuthor = (): FieldDef =>
-  lockedAuthor(
+  riskyAuthor(
     "no live test has changed this type's author, and some types lock the world's owner out once they have another author.",
   );
 

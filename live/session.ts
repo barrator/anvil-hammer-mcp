@@ -14,7 +14,13 @@ import { type Secrets, loadSecrets } from "../src/config/secrets.js";
 import { DEFAULT_MAX_RESPONSE_CHARS } from "../src/constants.js";
 import { REGISTRY } from "../src/registry/index.js";
 import { createServer } from "../src/server.js";
-import { Ledger, TEST_PREFIX, createGuardedFetch, loadLiveConfig } from "./harness.js";
+import {
+  type GuardOptions,
+  Ledger,
+  TEST_PREFIX,
+  createGuardedFetch,
+  loadLiveConfig,
+} from "./harness.js";
 import type { LiveReport } from "./report.js";
 import { LiveTemp } from "./temp.js";
 
@@ -80,7 +86,9 @@ export function liveConfig(
   };
 }
 
-export async function openLiveSession(): Promise<LiveSession> {
+export async function openLiveSession(
+  opts: Pick<GuardOptions, "worldSettings"> = {},
+): Promise<LiveSession> {
   for (const v of ["WA_APP_KEY_FILE", "WA_AUTH_TOKEN_FILE"]) {
     if (!process.env[v]) throw new Error(`Live tests read keys from files only: set ${v}.`);
   }
@@ -91,6 +99,7 @@ export async function openLiveSession(): Promise<LiveSession> {
     testWorldId: live.testWorldId,
     ledger,
     readOnly: false,
+    ...opts,
   });
   // Every folder of the run in one temporary folder, deleted at the end unless the run failed.
   const temp = new LiveTemp("session");

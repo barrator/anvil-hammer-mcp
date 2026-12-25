@@ -14,6 +14,12 @@ import {
   without,
   worldRef,
 } from "./build.js";
+import {
+  LIVE_TEMPLATE_WRITES,
+  LIVE_WRITES,
+  applyLiveLinks,
+  applyLiveWrites,
+} from "./live-writes.js";
 import { LIVE_OBSERVED, type ObservedKind } from "./observed.js";
 import { SPEC_TYPES } from "./spec-types.js";
 import { GENERIC_LABELS } from "./labels.js";
@@ -675,7 +681,38 @@ function withGenericLabels(reg: Record<string, TypeDef>): Record<string, TypeDef
   return { ...reg, article: { ...article, fields } };
 }
 
-export const REGISTRY: Record<string, TypeDef> = withGenericLabels(applyObservations(BASE));
+/** Stage L: the fields a live write showed to be stored, ignored or refused (live-writes.ts). */
+function withLiveWrites(reg: Record<string, TypeDef>): Record<string, TypeDef> {
+  return Object.fromEntries(
+    Object.entries(reg).map(([name, def]) => [
+      name,
+      {
+        ...def,
+        fields: applyLiveWrites(name, def.fields, LIVE_WRITES[name]),
+        ...(def.templates
+          ? {
+              templates: Object.fromEntries(
+                Object.entries(def.templates).map(([t, tpl]) => [
+                  t,
+                  {
+                    ...tpl,
+                    fields: applyLiveLinks(
+                      t,
+                      applyLiveWrites(`${name}.${t}`, tpl.fields, LIVE_TEMPLATE_WRITES[t]),
+                    ),
+                  },
+                ]),
+              ),
+            }
+          : {}),
+      },
+    ]),
+  );
+}
+
+export const REGISTRY: Record<string, TypeDef> = withGenericLabels(
+  withLiveWrites(applyObservations(BASE)),
+);
 
 export const TYPE_NAMES = Object.keys(REGISTRY) as [string, ...string[]];
 

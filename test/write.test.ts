@@ -129,17 +129,22 @@ describe("field validation", () => {
         template: "species",
         fields,
       });
-    for (const fields of [{ wingspan: "wide" }, { firstnamesMale: "Bor" }, { isExtinct: true }]) {
+    for (const fields of [{ wingspan: "wide" }, { people: [{ id: "article-edit-0001" }] }]) {
       const r = await species(fields);
       expect(r.isError, r.text).toBe(true);
     }
     expect(writes(fake.calls)).toHaveLength(0);
-    const ok = await species({ anatomy: "Four **legs**", lifespan: "80 years" });
+    const ok = await species({
+      anatomy: "Four **legs**",
+      lifespan: "80 years",
+      isExtinct: true,
+    });
     expect(ok.isError, ok.text).toBe(false);
     expect(ok.text).not.toContain("not probed yet");
     expect((writes(fake.calls)[0] as { body?: unknown }).body).toMatchObject({
       anatomy: "[p]Four [b]legs[/b][/p]",
       lifespan: "80 years",
+      isExtinct: true,
     });
   });
 
@@ -165,19 +170,30 @@ describe("field validation", () => {
 });
 
 describe("links and references", () => {
+  it("creates a military conflict with the spelling World Anvil takes", async () => {
+    const { call, fake } = await connect();
+    const r = await call("wa_create_article", {
+      world_id: EDIT_WORLD,
+      title: "Invented Siege",
+      template: "militaryconflict",
+    });
+    expect(r.isError, r.text).toBe(false);
+    expect(lastPut(fake.calls)).toMatchObject({ templateType: "militaryConflict" });
+  });
+
   it("sends links as {id} objects", async () => {
     const { call, fake } = await connect();
     const r = await call("wa_create_article", {
       world_id: EDIT_WORLD,
       title: "Member",
       template: "person",
-      links: { organization: "article-edit-0002", organizations: ["article-edit-0002"] },
+      links: { organization: "article-edit-0002", religions: ["article-edit-0002"] },
       category_id: "category-edit-0001",
     });
     expect(r.isError, r.text).toBe(false);
     expect(lastPut(fake.calls)).toMatchObject({
       organization: { id: "article-edit-0002" },
-      organizations: [{ id: "article-edit-0002" }],
+      religions: [{ id: "article-edit-0002" }],
       category: { id: "category-edit-0001" },
     });
   });

@@ -70,8 +70,9 @@ const dateObject = () =>
   base({
     kind: "date",
     writable: false,
-    writeRefusal: NOT_CONFIRMED,
-    note: "Date object seen empty in real responses (template probe); the template's date written as text is the field to use. Read-only.",
+    writeRefusal:
+      "World Anvil ignored every value sent to it (stage L live run); use the template's date written as text instead.",
+    note: "Always empty, and World Anvil ignores what is sent (stage L live run): use the template's date written as text. Read-only.",
   });
 /** Field seen without a value, or a flag only seen on read: read-only until a live write confirms it. */
 const seenOnly = (kind: FieldDef["kind"], extra: Partial<FieldDef> = {}) =>

@@ -97,6 +97,14 @@ export function registerBatchTool(server: McpServer, ctx: WriteContext) {
                     "approval by a person. Tell the user what the batch will do before running it.",
             ),
           );
+          const risks = [...new Set(r.reports.flatMap((x) => x.risks ?? []))];
+          if (risks.length)
+            lines.push(
+              serverLine(
+                "RISKY operations in this batch. Explain them to the user and wait for their agreement in the " +
+                  `conversation before running it:\n- ${risks.join("\n- ")}`,
+              ),
+            );
         } else if (refused) {
           lines.push(
             serverLine(

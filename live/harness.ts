@@ -13,6 +13,10 @@
  * Stage H adds the optional probe world: read like the test world, but only in
  * runs that cannot write (a guard that can write refuses to be built with it);
  * nothing from it can prove a create or enter the ledger.
+ * Stage L adds ONE write outside the ledger, decided by the owner: the settings
+ * of the test world itself, only for a guard built with `worldSettings`, only
+ * the fields it names, and only while a snapshot of their original values is on
+ * disk. The world's title, visibility, address, people and access code never.
  * Never weaken these rules.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -168,6 +172,49 @@ export interface GuardOptions {
    * guard. Its elements are kept apart: they never prove a create.
    */
   probeWorldId?: string;
+  /**
+   * World settings (stage L): lets PATCH change these fields of the test world
+   * itself, once the snapshot file holds their original values.
+   */
+  worldSettings?: { fields: ReadonlySet<string>; snapshotFile: string };
+}
+
+/** Never changed by a live test, whatever the guard is given. */
+export const NEVER_TESTED_WORLD_FIELDS: ReadonlySet<string> = new Set([
+  "id",
+  "title",
+  "slug",
+  "url",
+  "state",
+  "isDraft",
+  "owner",
+  "authors",
+  "subscribergroups",
+  "accessCode",
+]);
+
+/** Why this change of the test world's settings is not allowed, or undefined. */
+function worldSettingsRefusal(
+  opts: GuardOptions,
+  id: string | undefined,
+  init: RequestInit,
+): string | undefined {
+  const w = opts.worldSettings;
+  if (!w) return "changing a world is not allowed in this run";
+  if (id !== opts.testWorldId) return "changing a world other than the test world";
+  const keys = Object.keys(JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>);
+  const bad = keys.filter((k) => !w.fields.has(k) || NEVER_TESTED_WORLD_FIELDS.has(k));
+  if (bad.length) return `world settings not allowed in this run: ${bad.join(", ")}`;
+  if (!existsSync(w.snapshotFile)) return "no snapshot of the world settings on disk";
+  const snap = JSON.parse(readFileSync(w.snapshotFile, "utf8")) as {
+    world?: unknown;
+    values?: Record<string, unknown>;
+  };
+  if (snap.world !== opts.testWorldId || !snap.values)
+    return "the snapshot is not the test world's";
+  const missing = keys.filter((k) => !(k in snap.values!));
+  if (missing.length) return `not in the snapshot: ${missing.join(", ")}`;
+  return undefined;
 }
 
 /** Ids referenced in a request body: {id} values and [{id}] lists, at the top level. */
@@ -284,6 +331,10 @@ export function createGuardedFetch(inner: typeof fetch, opts: GuardOptions) {
       if (!id || !(inWorld(id, path) || inProbe(id, path) || seenAs(account, id, path))) {
         refuse("reading an element not discovered in the test world");
       }
+    } else if (method === "PATCH" && path === "world") {
+      if (opts.readOnly) refuse("PATCH is not allowed in read-only live tests");
+      const why = worldSettingsRefusal(opts, id, init);
+      if (why) refuse(why);
     } else if (method === "PUT" || method === "PATCH" || method === "DELETE") {
       if (opts.readOnly) refuse(`${method} is not allowed in read-only live tests`);
       if (method !== "PUT" && !(id && opts.ledger.has(id)))

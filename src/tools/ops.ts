@@ -46,12 +46,12 @@ export const removeSidebarLines = z
     'Sidebar lines to remove, by key, per text field: {"sidebarcontent": ["Motto"]} removes the line --Motto::…--. The rest of the text is kept byte for byte.',
   );
 export const stateSchema = z.enum(["private", "public"]).optional();
-const linkValue = z.union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)]);
+const linkValue = z.union([z.string().trim().min(1), z.array(z.string().trim().min(1))]);
 export const links = z
   .record(z.string(), linkValue)
   .optional()
   .describe(
-    'Links to other elements of the same world by ID, e.g. {"organization": "<id>"} or {"organizations": ["<id>", "<id>"]}.',
+    'Links to other elements of the same world by ID, e.g. {"organization": "<id>"} or {"religions": ["<id>", "<id>"]}. A list replaces the whole list; [] empties it.',
   );
 export const data = z
   .record(z.string(), z.unknown())

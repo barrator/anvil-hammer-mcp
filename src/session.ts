@@ -36,6 +36,8 @@ export interface PlannedOp {
   makesPublic?: boolean;
   /** The write sets an author. */
   setsAuthor?: boolean;
+  /** Risky fields it writes, with what may happen (shown when the user is asked). */
+  risks?: string[];
   /** The dry run found nothing to change: the execution sends nothing for it. */
   skip?: boolean;
 }

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config/index.js";
 import { createToolContext } from "../src/server.js";
 import { FIRST_MRTR_PROTOCOL } from "../src/tools/confirm.js";
-import { canonical } from "../src/write/batch.js";
+import { canonical } from "../src/write/canonical.js";
 import { type RecordedCall, seedData } from "./helpers/fake-wa.js";
 import { connect, testConfig, untrustedJson } from "./helpers/setup.js";
 

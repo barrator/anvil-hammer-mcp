@@ -15,6 +15,7 @@ import { type ToolContext, ToolError, currentTool, notFound } from "../tools/con
 import { resolveAuthor } from "./author.js";
 import { type Backup, BackupError } from "./backups.js";
 import type { WriteCap } from "./cap.js";
+import { risksOf } from "./risk.js";
 import {
   type ChangeJournal,
   type JournalAction,
@@ -88,6 +89,8 @@ export interface WriteOutcome {
   extra?: Json;
   /** Created from a model article: its ID and the fields copied from it. */
   copied?: { from: string; fields: string[] };
+  /** Risky fields in what is sent, with what may happen (write/risk.ts). */
+  risks: string[];
 }
 
 const WRITE_LEVELS: AccessLevel[] = ["full_edit", "edit_only"];
@@ -484,6 +487,18 @@ function sidebarRemovals(
   return out;
 }
 
+/** The read-back refused after the element was given an author that locks the owner out: expected, said plainly. */
+const LOCKED_OUT =
+  "World Anvil accepted the write and now refuses this account any access to the element: only its new author can open it. It could not be read back.";
+function lockedOut(err: unknown, def: TypeDef, template: string | undefined, sent: Json): boolean {
+  const known = knownFields(def, template);
+  return (
+    err instanceof WorldAnvilApiError &&
+    err.kind === "forbidden" &&
+    Object.keys(sent).some((k) => known[k]?.mayLockOwner)
+  );
+}
+
 // ---------- create ----------
 
 export interface CreateInput {
@@ -621,6 +636,9 @@ export async function createElement(
   // Texts copied from a model are its BBCode, as it is: never converted.
   let body = { ...text.body, ...(fromModel?.text ?? {}) };
   validated.warnings.push(...text.warnings);
+  // World Anvil takes every template in lowercase but this one (422 otherwise, stage L).
+  if (def.name === "article" && template?.toLowerCase() === "militaryconflict")
+    body.templateType = "militaryConflict";
 
   // Which world? Its own reference, else a parent in the body.
   let worldId = refId(body.world);
@@ -667,6 +685,7 @@ export async function createElement(
     planned,
     warnings: validated.warnings,
     defaultsApplied: withDefaults.applied,
+    risks: risksOf(def, template, body),
     ...(input.model && fromModel
       ? { copied: { from: input.model.id, fields: fromModel.names } }
       : {}),
@@ -705,6 +724,8 @@ export async function createElement(
     after = await readBack(ctx, state, def, id, worldId);
   } catch (err) {
     write.unverified(err, id);
+    if (lockedOut(err, def, template, body))
+      return { action: "created", ...base, id, warnings: [...base.warnings, LOCKED_OUT] };
     throw err;
   }
   const comparison = compareReadBack(body, after);
@@ -824,6 +845,7 @@ export async function updateElement(
     planned,
     warnings: validated.warnings,
     defaultsApplied: [],
+    risks: risksOf(def, template, body),
   };
   if (input.dryRun) return { action: "dry_run", ...base };
 
@@ -851,6 +873,10 @@ export async function updateElement(
     after = await readBack(ctx, state, def, input.id, worldId);
   } catch (err) {
     write.unverified(err);
+    if (lockedOut(err, def, template, body)) {
+      state.forget(def.name, input.id);
+      return { action: "updated", ...base, backup, warnings: [...base.warnings, LOCKED_OUT] };
+    }
     throw err;
   }
   const comparison = compareReadBack(body, after, current);
@@ -912,6 +938,7 @@ export async function deleteElement(
     planned,
     warnings: [],
     defaultsApplied: [],
+    risks: [],
   };
   if (input.dryRun) return { action: "dry_run", ...base };
 
@@ -1005,6 +1032,29 @@ export async function restoreElement(
     return Object.fromEntries(Object.entries(body).filter(([k]) => !dropped.includes(k)));
   };
 
+  /** Links to elements since deleted (or moved out of reach) are left out: one must not block the restore. */
+  const dropDeadLinks = async (body: Json): Promise<Json> => {
+    const tpl = backup.element.templateType;
+    const dead = new Map<string, Set<string>>();
+    for (const r of referencesIn(def, body, typeof tpl === "string" ? tpl : undefined)) {
+      const target = r.type ? REGISTRY[r.type] : undefined;
+      if (r.unsupported || !target || scopeOf(target) !== "world" || r.type === "image") continue;
+      if ((await ctx.resolver.resolve(state, target.name, r.id)) === backup.worldId) continue;
+      dead.set(r.field, (dead.get(r.field) ?? new Set()).add(r.id));
+    }
+    if (!dead.size) return body;
+    const out: Json = {};
+    for (const [k, v] of Object.entries(body)) {
+      const ids = dead.get(k);
+      if (!ids) out[k] = v;
+      else if (Array.isArray(v)) out[k] = v.filter((x) => !ids.has(refId(x) ?? ""));
+    }
+    notes.push(
+      `Not restored: ${[...dead].map(([k, ids]) => `${ids.size} link(s) in ${k}`).join(", ")} (the linked elements no longer exist in this world).`,
+    );
+    return out;
+  };
+
   const current = await readCurrent(ctx, def, input.id);
   // The author decides who may edit: a restore never changes it.
   const oldAuthor = refId(backup.element.author);
@@ -1023,7 +1073,7 @@ export async function restoreElement(
     const restored = restoreBody(def, backup.element, current);
     const { skipped } = restored;
     keepPrivate(restored.body, current.state === "public");
-    const body = await checkImages(restored.body, restored.images);
+    const body = await dropDeadLinks(await checkImages(restored.body, restored.images));
     if (Object.keys(body).length === 0) {
       throw new ToolError(
         `Nothing to restore: ${def.name} "${input.id}" already matches backup "${input.backupId}".${notes.length ? ` ${notes.join(" ")}` : ""}`,
@@ -1049,7 +1099,7 @@ export async function restoreElement(
   const restored = restoreBody(def, backup.element, undefined);
   const { skipped } = restored;
   keepPrivate(restored.body, false);
-  const body = await checkImages(restored.body, restored.images);
+  const body = await dropDeadLinks(await checkImages(restored.body, restored.images));
   body.world = { id: backup.worldId };
   if (def.name === "article" && typeof backup.element.templateType === "string") {
     body.templateType = backup.element.templateType;

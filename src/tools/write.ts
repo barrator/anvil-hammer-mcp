@@ -13,6 +13,7 @@ import {
   restoreElement,
   updateElement,
 } from "../write/service.js";
+import { riskyFields } from "../write/risk.js";
 import { userConfirmation } from "./confirm.js";
 import { ToolError, enabled, handler, serverLine, textResult } from "./context.js";
 import {
@@ -55,6 +56,10 @@ export async function runCall(
     : updateElement(ctx, state, { ...call.input, ...extra, dryRun: dryRunFlag });
 }
 
+const riskNote = (type?: string) =>
+  ` Some fields are risky: ${riskyFields(type)}. They are allowed, but tell the user what may happen ` +
+  "(wa_describe or a dry run says it) and get their yes in the conversation before writing them.";
+
 export const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: true } as const;
 const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, openWorldHint: true } as const;
 
@@ -96,6 +101,12 @@ export function render(ctx: WriteContext, o: WriteOutcome): ReturnType<typeof te
       );
     }
   }
+  if (o.risks.length)
+    lines.push(
+      serverLine(
+        `${o.action === "dry_run" ? "Risky: tell the user and get their yes in the conversation before writing" : "Risky fields written"}:\n- ${o.risks.join("\n- ")}`,
+      ),
+    );
   for (const w of o.warnings) lines.push(serverLine(`Warning: ${w}`));
   const shown: Json = {};
   if (o.after) {
@@ -132,6 +143,7 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
           "Create any registered element type (except worlds). New elements are private and draft by default; " +
           'pass "state": "public" only when the user explicitly asks. Referenced elements must be in the same world. ' +
           "Fields unknown to the registry are sent with a warning; the result lists fields World Anvil ignored." +
+          riskNote() +
           TEXT_NOTE,
         inputSchema: { ...createShape, dry_run: dryRun },
         annotations: WRITE,
@@ -148,6 +160,7 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
         title: "Update an element",
         description:
           "Update only the given fields of an element. A full backup is saved first and the result is read back." +
+          riskNote() +
           CONFLICT_NOTE +
           TEXT_NOTE,
         inputSchema: { ...updateShape, expected_update_date: expected, dry_run: dryRun },
@@ -174,7 +187,8 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
           "fields are refused before anything is sent; other templates accept them with a warning. " +
           "model_id copies the structure of a model article of the same world (template, category, subscriber " +
           "groups, type, tags, icon; text only with copy_text); the dry run shows what is copied." +
-          TEXT_NOTE,
+          TEXT_NOTE +
+          riskNote("article"),
         inputSchema: { world_id: id("world"), ...createArticleShape, dry_run: dryRun },
         annotations: WRITE,
       },
@@ -193,8 +207,13 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
           "To add text, use append (RECOMMENDED): it adds Markdown at the end of a text field without rewriting what is there. " +
           "remove_sidebar_lines removes --Key::Value-- lines by key, keeping the rest of the text as it is." +
           CONFLICT_NOTE +
-          TEXT_NOTE,
-        inputSchema: { ...updateArticleShape, expected_update_date: expected, dry_run: dryRun },
+          TEXT_NOTE +
+          riskNote("article"),
+        inputSchema: {
+          ...updateArticleShape,
+          expected_update_date: expected,
+          dry_run: dryRun,
+        },
         annotations: WRITE,
       },
       handler(ctx, "wa_update_article", async (a, state) =>
