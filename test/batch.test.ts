@@ -1,5 +1,4 @@
 /** Stage G: wa_batch (dry run, token, execution, budget), user confirmation, sidebar line removal. Offline. */
-import { canonical } from "../src/write/canonical.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SUPPORTED_PROTOCOL_VERSIONS } from "@modelcontextprotocol/sdk/types.js";
@@ -7,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config/index.js";
 import { createToolContext } from "../src/server.js";
 import { FIRST_MRTR_PROTOCOL } from "../src/tools/confirm.js";
-import { canonical } from "../src/write/batch.js";
+import { canonical } from "../src/write/canonical.js";
 import { type RecordedCall, seedData } from "./helpers/fake-wa.js";
 import { connect, testConfig, untrustedJson } from "./helpers/setup.js";
 

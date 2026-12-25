@@ -13,7 +13,7 @@ import {
   restoreElement,
   updateElement,
 } from "../write/service.js";
-import type { Approval } from "../write/risk.js";
+import { riskyFields } from "../write/risk.js";
 import { userConfirmation } from "./confirm.js";
 import { ToolError, enabled, handler, serverLine, textResult } from "./context.js";
 import {
@@ -27,7 +27,6 @@ import {
   dryRun,
   expected,
   id,
-  approve,
   updateArticleCall,
   updateArticleShape,
   updateCall,
@@ -44,51 +43,22 @@ async function worldTitle(ctx: WriteContext, worldId: string): Promise<string | 
   }
 }
 
-/** How a risky write gets approved: the client's question when it can ask, else a code (write/risk.ts). */
-export function approvalOf(
-  server: McpServer,
-  ctx: WriteContext,
-  requestId: string | number | undefined,
-  code: string | undefined,
-): Approval {
-  const confirm = userConfirmation(server, ctx, "risk", requestId);
-  return {
-    code,
-    ask: confirm
-      ? async (w) => {
-          const world = await worldTitle(ctx, w.worldId);
-          const what =
-            w.type === "world"
-              ? "Change the settings of"
-              : `${w.id ? "Change" : "Create"} the ${w.type} "${w.title ?? w.id ?? ""}" in`;
-          await confirm(
-            [
-              `${what} the World Anvil world ${world ? `"${world}" ` : ""}(${w.worldId})? This is risky:`,
-              ...w.risks.map((r) => `- ${r}`),
-              ...(w.id ? ["A backup is saved first."] : []),
-            ].join("\n"),
-          );
-        }
-      : undefined,
-  };
-}
-
 /** Run a call built by ops.ts through the write service. */
 export async function runCall(
   ctx: WriteContext,
   state: Parameters<typeof createElement>[1],
   call: WriteCall,
   dryRunFlag: boolean,
-  { approval, ...extra }: Partial<Parameters<typeof updateElement>[2]> = {},
+  extra: Partial<Parameters<typeof updateElement>[2]> = {},
 ): Promise<WriteOutcome> {
   return call.kind === "create"
-    ? createElement(ctx, state, { ...call.input, approval, dryRun: dryRunFlag })
-    : updateElement(ctx, state, { ...call.input, ...extra, approval, dryRun: dryRunFlag });
+    ? createElement(ctx, state, { ...call.input, dryRun: dryRunFlag })
+    : updateElement(ctx, state, { ...call.input, ...extra, dryRun: dryRunFlag });
 }
 
 const RISK_NOTE =
-  " A risky field is allowed, but the user is asked first: when the answer holds an approval code, explain the risk " +
-  "in the conversation, wait for the user's answer, and call again with approve only if they agree.";
+  ` Some fields are risky: ${riskyFields()}. They are allowed, but tell the user what may happen ` +
+  "(wa_describe or a dry run says it) and get their yes in the conversation before writing them.";
 
 export const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: true } as const;
 const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, openWorldHint: true } as const;
@@ -131,9 +101,11 @@ export function render(ctx: WriteContext, o: WriteOutcome): ReturnType<typeof te
       );
     }
   }
-  if (o.action === "dry_run" && o.risks.length)
+  if (o.risks.length)
     lines.push(
-      serverLine(`Risky: the user is asked before this is sent.\n- ${o.risks.join("\n- ")}`),
+      serverLine(
+        `${o.action === "dry_run" ? "Risky: tell the user and get their yes in the conversation before writing" : "Risky fields written"}:\n- ${o.risks.join("\n- ")}`,
+      ),
     );
   for (const w of o.warnings) lines.push(serverLine(`Warning: ${w}`));
   const shown: Json = {};
@@ -173,16 +145,11 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
           "Fields unknown to the registry are sent with a warning; the result lists fields World Anvil ignored." +
           RISK_NOTE +
           TEXT_NOTE,
-        inputSchema: { ...createShape, dry_run: dryRun, approve },
+        inputSchema: { ...createShape, dry_run: dryRun },
         annotations: WRITE,
       },
-      handler(ctx, "wa_create", async (a, state, extra) =>
-        render(
-          ctx,
-          await runCall(ctx, state, createCall(a), a.dry_run, {
-            approval: approvalOf(server, ctx, extra.requestId, a.approve),
-          }),
-        ),
+      handler(ctx, "wa_create", async (a, state) =>
+        render(ctx, await runCall(ctx, state, createCall(a), a.dry_run)),
       ),
     );
 
@@ -196,15 +163,14 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
           RISK_NOTE +
           CONFLICT_NOTE +
           TEXT_NOTE,
-        inputSchema: { ...updateShape, expected_update_date: expected, dry_run: dryRun, approve },
+        inputSchema: { ...updateShape, expected_update_date: expected, dry_run: dryRun },
         annotations: WRITE,
       },
-      handler(ctx, "wa_update", async (a, state, extra) =>
+      handler(ctx, "wa_update", async (a, state) =>
         render(
           ctx,
           await runCall(ctx, state, updateCall(a), a.dry_run, {
             expectedUpdateDate: a.expected_update_date,
-            approval: approvalOf(server, ctx, extra.requestId, a.approve),
           }),
         ),
       ),
@@ -222,16 +188,11 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
           "model_id copies the structure of a model article of the same world (template, category, subscriber " +
           "groups, type, tags, icon; text only with copy_text); the dry run shows what is copied." +
           TEXT_NOTE,
-        inputSchema: { world_id: id("world"), ...createArticleShape, dry_run: dryRun, approve },
+        inputSchema: { world_id: id("world"), ...createArticleShape, dry_run: dryRun },
         annotations: WRITE,
       },
-      handler(ctx, "wa_create_article", async (a, state, extra) =>
-        render(
-          ctx,
-          await runCall(ctx, state, createArticleCall(a, a.world_id), a.dry_run, {
-            approval: approvalOf(server, ctx, extra.requestId, a.approve),
-          }),
-        ),
+      handler(ctx, "wa_create_article", async (a, state) =>
+        render(ctx, await runCall(ctx, state, createArticleCall(a, a.world_id), a.dry_run)),
       ),
     );
 
@@ -250,16 +211,14 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
           ...updateArticleShape,
           expected_update_date: expected,
           dry_run: dryRun,
-          approve,
         },
         annotations: WRITE,
       },
-      handler(ctx, "wa_update_article", async (a, state, extra) =>
+      handler(ctx, "wa_update_article", async (a, state) =>
         render(
           ctx,
           await runCall(ctx, state, updateArticleCall(a), a.dry_run, {
             expectedUpdateDate: a.expected_update_date,
-            approval: approvalOf(server, ctx, extra.requestId, a.approve),
           }),
         ),
       ),
@@ -289,7 +248,6 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
             ),
           expected_update_date: expected,
           dry_run: dryRun,
-          approve,
         },
         annotations: WRITE,
       },
@@ -297,18 +255,8 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
         ctx,
         "wa_restore",
         async (
-          {
-            type,
-            id,
-            backup_id,
-            scan_links,
-            restore_public,
-            expected_update_date,
-            dry_run,
-            approve,
-          },
+          { type, id, backup_id, scan_links, restore_public, expected_update_date, dry_run },
           state,
-          extra,
         ) => {
           if (!backup_id) {
             const list = listBackups(ctx, type, id).map((b) => ({
@@ -338,7 +286,6 @@ export function registerWriteTools(server: McpServer, ctx: WriteContext) {
               scanLinks: scan_links,
               restorePublic: restore_public,
               expectedUpdateDate: expected_update_date,
-              approval: approvalOf(server, ctx, extra.requestId, approve),
             }),
           );
         },

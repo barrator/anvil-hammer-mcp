@@ -15,7 +15,7 @@ import { type ToolContext, ToolError, currentTool, notFound } from "../tools/con
 import { resolveAuthor } from "./author.js";
 import { type Backup, BackupError } from "./backups.js";
 import type { WriteCap } from "./cap.js";
-import { type Approval, requireApproval, risksOf } from "./risk.js";
+import { risksOf } from "./risk.js";
 import {
   type ChangeJournal,
   type JournalAction,
@@ -89,7 +89,7 @@ export interface WriteOutcome {
   extra?: Json;
   /** Created from a model article: its ID and the fields copied from it. */
   copied?: { from: string; fields: string[] };
-  /** Risky fields in what is sent, with what may happen; the user was asked before they were sent. */
+  /** Risky fields in what is sent, with what may happen (write/risk.ts). */
   risks: string[];
 }
 
@@ -517,8 +517,6 @@ export interface CreateInput {
   via?: BatchRef;
   /** Create an article from a model article of the same world: its structure is copied (stage G). */
   model?: { id: string; copyText?: string[] };
-  /** How the user approves a risky field (write/risk.ts). */
-  approval?: Approval;
 }
 
 /** Fields a model article gives a new article, besides its internal types and the texts asked for. */
@@ -692,13 +690,6 @@ export async function createElement(
   if (input.dryRun) return { action: "dry_run", ...base };
 
   preflight(ctx, input.via);
-  // A batch was approved as a whole, with the risks of its operations.
-  if (!input.via && base.risks.length) {
-    const title = typeof body.title === "string" ? body.title : undefined;
-    const what = { type: def.name, title, worldId, risks: base.risks };
-    await requireApproval(state, input.approval, planned, what, ctx.now);
-    preflight(ctx, input.via);
-  }
   const write = startWrite(ctx, base.warnings, {
     action: input.noDefaults ? "recreate" : "create",
     type: def.name,
@@ -763,8 +754,6 @@ export interface UpdateInput {
   baselineContent?: Json;
   /** One operation of a confirmed batch. */
   via?: BatchRef;
-  /** How the user approves a risky field (write/risk.ts). */
-  approval?: Approval;
 }
 
 export async function updateElement(
@@ -859,12 +848,6 @@ export async function updateElement(
 
   // Over the cap, or no journal: refuse before the backup. The count is taken right before sending.
   preflight(ctx, input.via);
-  if (!input.via && base.risks.length) {
-    const title = typeof current.title === "string" ? current.title : undefined;
-    const what = { type: def.name, id: input.id, title, worldId, risks: base.risks };
-    await requireApproval(state, input.approval, planned, what, ctx.now);
-    preflight(ctx, input.via);
-  }
   const backup = takeBackup(ctx, def, input.id, worldId, input.reason ?? "update", current);
   const write = startWrite(ctx, base.warnings, {
     action: input.reason === "restore" ? "restore" : "update",
@@ -1004,7 +987,6 @@ export async function restoreElement(
     expectedUpdateDate?: string;
     /** Explicit request to make the element public again when the backup was public. */
     restorePublic?: boolean;
-    approval?: Approval;
   },
 ): Promise<WriteOutcome> {
   const def = getType(input.type);
@@ -1102,7 +1084,6 @@ export async function restoreElement(
       dryRun: input.dryRun,
       expectedUpdateDate: input.expectedUpdateDate,
       reason: "restore",
-      approval: input.approval,
     });
     out.warnings.push(...notes);
     if (skipped.length) {
@@ -1126,7 +1107,6 @@ export async function restoreElement(
     strictTemplates: false,
     dryRun: input.dryRun,
     noDefaults: true,
-    approval: input.approval,
   });
   out.warnings.push(...notes);
   if (skipped.length) {

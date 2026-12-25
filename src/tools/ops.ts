@@ -22,15 +22,6 @@ export const expected = z
   .min(1)
   .optional()
   .describe("The updateDate you expect the element to have; the write is refused if it differs.");
-export const approve = z
-  .string()
-  .trim()
-  .min(16)
-  .max(100)
-  .optional()
-  .describe(
-    "Only for a risky write: the code this tool returned, given back once the user has agreed in the conversation.",
-  );
 export const rawBbcode = z
   .boolean()
   .default(false)

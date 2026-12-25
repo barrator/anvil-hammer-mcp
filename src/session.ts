@@ -54,8 +54,6 @@ export interface PendingBatch {
 export class SessionState {
   /** Hash of a dry run's confirmation token → the batch it confirms (used once). */
   readonly batches = new Map<string, PendingBatch>();
-  /** Hash of an approval code → the risky write it approves (used once, write/risk.ts). */
-  readonly approvals = new Map<string, { digest: string; expires: number }>();
   /** `${type}:${id}` → last updateDate seen by this session. */
   readonly updateDates = new Map<string, SeenUpdate>();
   /**
