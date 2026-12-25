@@ -162,7 +162,9 @@ codex mcp add world-anvil --url https://wa.203-0-113-7.sslip.io/mcp
 - The server holds a copy of Codex's identity (`https://chatgpt.com/oauth/codex/client.json`) and fetches nothing from OpenAI. No other identity on that host is accepted. To refuse Codex, set `WA_OAUTH_CODEX=false` in `.env` and run `sudo docker compose up -d`; your `docker-compose.yml` needs the `WA_OAUTH_CODEX` line of version 1.5. Pre-registered clients are not affected.
 - What Codex reads from your worlds, secrets included, is sent to OpenAI.
 
-These steps follow Codex's published code and OpenAI's documentation, and offline tests replay the sign-in. They have not been tried with a real Codex yet.
+The sign-in and reads were confirmed with the Codex app on a Mac (version 1.5.0, 2026-12-25). Whether Codex shows the server's own confirmation question before a batch is not known yet.
+
+If the sign-in succeeded but Codex does not see the World Anvil tools, or says "Not logged in", quit the app completely (Cmd+Q), open it again and start a **new** conversation. Then ask it to use `wa_list_worlds` directly: the status it reports from a conversation can be wrong.
 
 If the server answers "Client not accepted" or "Invalid redirect", OpenAI may have changed Codex's identity. Register Codex by hand instead; it needs no secret:
 
