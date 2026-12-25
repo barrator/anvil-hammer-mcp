@@ -140,7 +140,9 @@ It cannot upload images, because the API has no way to do it, but it can use ima
 
 Some data is read-only through this server, whatever the API allows: your profile (and only a short, fixed list of its fields is ever shown, never your tokens or personal details), your block templates, marker types, RPG systems, and manuscripts with their parts. Creating variable collections is disabled, because a collection created through the API could not be read back. Eras have no route in the API at all; they can only be read inside their timeline.
 
-Finally, some fields come back in World Anvil's answers without any sign that they can be written. Those stay read-only until I have tested a real write for each of them, one by one, when there is a real need.
+Almost everything else that World Anvil lets the API change can be changed, including a world's settings. I tested each field with a real write; the ones World Anvil computes, ignores or refuses stay read-only, and the answer says why. A world's owner, co-owners and access code are never touched.
+
+Some changes are risky: a script on your world's pages, a tracking code, giving a secret to another author. The server does not block them. It tells the assistant what may happen, and the assistant is asked to explain it to you and wait for your yes in the conversation. That is an instruction to the assistant, not a lock.
 
 ## How it keeps your world safe
 
