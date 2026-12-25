@@ -205,3 +205,5 @@ One line per decision: date, decision, reason. Newest at the bottom.
 | 2026-12-25 | Stage I in two pull requests: I1 the last six templates and the fields newly seen, I2 the OpenAI Codex connection and release 1.4.0 | Owner's approval of the I plan |
 | 2026-12-25 | formation, ritual, species, spell, technology and vehicle are added, probed: unknown fields refused | Their `_discovery` articles are now filled, so their field list and kinds come from real values |
 | 2026-12-25 | In these templates, a field never seen filled and a flag seen only on read are read-only, like lists of links; `vehicle.vehicleDestructionDate` and `person.nickname` get no label | No value confirms their kind and no live write that they are stored; the first label duplicates `vehicleDecommissionDate`'s, the second is garbled |
+| 2026-12-25 | OpenAI Codex connects as a pre-registered public client; `chatgpt.com` is not added to `WA_OAUTH_CIMD_HOSTS` nor to the gateway | Owner's choice: registering once by hand costs one command, while its published identity would open the server's network to one more host |
+| 2026-12-25 | Version 1.4.0: stage I | Stage I brief |

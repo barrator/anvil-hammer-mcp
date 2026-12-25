@@ -67,7 +67,7 @@ Both examples point to an `access.json` file: create it in step 3 before the fir
 1. Copy the `deploy/` folder of this repository to the server and fill in `.env` (your public address, and the version to run, `1.1.0`).
 2. Put your two keys in `secrets/`, choose a sign-in passphrase, and store only its hash, computed with the image's `hash-passphrase` command.
 3. Start it with `docker compose up -d`, then check the World Anvil connection with the `check` command.
-4. In Claude, add a custom connector with the address `https://your-server/mcp`, and sign in with your passphrase.
+4. In Claude, add a custom connector with the address `https://your-server/mcp`, and sign in with your passphrase. OpenAI Codex can connect too, once registered on the server ([how](docs/deployment.md#8-add-the-connector-in-claude)).
 
 The image is `ghcr.io/barrator/anvil-hammer-mcp:1.1.0` (x86_64). Every step, with the exact commands, is in [docs/deployment.md](docs/deployment.md).
 

@@ -4,10 +4,15 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-25
+
+The last article templates of the editor, and how to connect OpenAI Codex.
+
 ### Added
 
 - The last six article templates of the editor are known field by field: formation, ritual, species, spell, technology and vehicle (24 in all), with the editor's labels in `wa_describe` and `docs/templates.md`.
 - 20 more fields that condition, ethnicity, location, organization, person, rank and settlement articles return (`person.vehicles`, `organization.spells`, `settlement.founders`…), and `labelDesign` and `lineStyle` on map markers: readable, read-only until a live write confirms that World Anvil stores them.
+- `docs/deployment.md` explains how to connect OpenAI Codex to a hosted server, as a client registered with `add-client`; offline tests replay its sign-in. The server itself did not need to change.
 
 ### Changed
 
