@@ -18,6 +18,10 @@ The last article templates of the editor, and how to connect OpenAI Codex.
 
 - Articles of these six templates now refuse unknown and read-only fields, like the other templates; until now any field was accepted with a warning. Their text fields are converted from Markdown and their links are checked.
 
+### Security
+
+- Updated indirect dependencies with published advisories: `cross-spawn` (critical, Windows only, in the MCP SDK's client part, which this server never loads), `hono` (AWS Lambda only) and `minimatch` (development only).
+
 ## [1.3.0] - 2026-12-16
 
 A better map of World Anvil's article templates, learned from a world that holds one article per template.
