@@ -473,3 +473,56 @@ describe("live-test harness guard, probe world (stage H)", () => {
     expect(() => loadLiveConfig(p)).toThrow(/"probeWorldId" must be a non-empty string/);
   });
 });
+
+describe("live-test harness guard, world settings (stage L)", () => {
+  function guard(opts: { fields?: string[]; snapshot?: unknown; readOnly?: boolean } = {}) {
+    const snapshotFile = join(mkdtempSync(join(tmpdir(), "snap-")), "snapshot.json");
+    if (opts.snapshot !== undefined) writeFileSync(snapshotFile, JSON.stringify(opts.snapshot));
+    const sent: string[] = [];
+    const g = createGuardedFetch(
+      (async (u: string | URL) => {
+        sent.push(String(u));
+        return new Response("{}");
+      }) as typeof fetch,
+      {
+        testWorldId: TEST_WORLD,
+        ledger: { has: () => false },
+        readOnly: opts.readOnly ?? false,
+        ...(opts.fields ? { worldSettings: { fields: new Set(opts.fields), snapshotFile } } : {}),
+      },
+    );
+    const patch = (body: unknown, id = TEST_WORLD) =>
+      g.fetch(`${B}/world?id=${id}`, { method: "PATCH", body: JSON.stringify(body) });
+    return { patch, sent, fetch: g.fetch };
+  }
+  const snapshot = { world: TEST_WORLD, values: { copyright: "x", title: "T", authors: [] } };
+
+  it("allows only the named settings of the test world, once their snapshot is on disk", async () => {
+    const g = guard({ fields: ["copyright", "twitter", "title", "authors"], snapshot });
+    await g.patch({ copyright: "y" });
+    expect(g.sent).toHaveLength(1);
+    await expect(g.patch({ copyright: "y" }, "world-other-0002")).rejects.toThrow(/other than/);
+    await expect(g.patch({ displayCss: "y" })).rejects.toThrow(/not allowed in this run/);
+    await expect(g.patch({ twitter: "y" })).rejects.toThrow(/not in the snapshot/);
+    // Never, even when the run names them.
+    await expect(g.patch({ title: "y" })).rejects.toThrow(/not allowed/);
+    await expect(g.patch({ copyright: "y", authors: [] })).rejects.toThrow(/authors/);
+    await expect(g.fetch(`${B}/world?id=${TEST_WORLD}`, { method: "DELETE" })).rejects.toThrow(
+      /not in the ledger/,
+    );
+    expect(g.sent).toHaveLength(1);
+  });
+
+  it("refuses without the option, without a snapshot, with another world's, or read-only", async () => {
+    const fields = ["copyright"];
+    for (const [g, why] of [
+      [guard({ snapshot }), /not allowed in this run/],
+      [guard({ fields }), /no snapshot/],
+      [guard({ fields, snapshot: { ...snapshot, world: "w2" } }), /not the test world's/],
+      [guard({ fields, snapshot, readOnly: true }), /read-only/],
+    ] as const) {
+      await expect(g.patch({ copyright: "y" })).rejects.toThrow(why);
+      expect(g.sent).toHaveLength(0);
+    }
+  });
+});
