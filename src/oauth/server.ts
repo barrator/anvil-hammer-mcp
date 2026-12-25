@@ -127,7 +127,7 @@ export function createOAuthServer(o: OAuthServerOptions): OAuthServer {
   const provider = new AnvilOAuthProvider(o.clients, o.grants, o.urls);
   const router = Router();
   const prm = protectedResourceMetadata(o.urls);
-  const asMeta = authorizationServerMetadata(o.urls, { cimd: o.clients.cimdEnabled });
+  const asMeta = authorizationServerMetadata(o.urls, { cimd: o.clients.urlClientsEnabled });
 
   // RFC 9728: at the path of the MCP endpoint, and at the root.
   router.get(`${PRM_PATH}/mcp`, (_req, res) => json(res, prm));

@@ -1,9 +1,10 @@
 /**
- * Who may ask for authorization. Two sources, no dynamic registration:
+ * Who may ask for authorization. Three sources, no dynamic registration:
  * - Client ID Metadata Documents (CIMD): the client_id is an https URL on an
  *   allowlisted host (default claude.ai); see cimd.ts.
  * - Pre-registered public clients listed in <oauth dir>/clients.json, created
  *   with `anvil-hammer-mcp add-client`. Empty by default.
+ * - Built-in clients, matched by their exact published client_id; see builtin.ts.
  */
 import { randomBytes } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
@@ -68,7 +69,7 @@ export function parseClientsFile(text: string, file = "clients.json"): Preregist
   });
 }
 
-export type ClientSource = "cimd" | "preregistered";
+export type ClientSource = "cimd" | "preregistered" | "builtin";
 
 export interface ResolvedClient {
   client: OAuthClientInformationFull;
@@ -87,12 +88,18 @@ export class ClientRegistry implements OAuthRegisteredClientsStore {
     private readonly clientsFile: string,
     private readonly cimd: CimdResolver | undefined,
     private readonly onReloadError: (message: string) => void = () => {},
+    private readonly builtin: readonly OAuthClientInformationFull[] = [],
   ) {
     this.reload(true);
   }
 
   get cimdEnabled(): boolean {
     return !!this.cimd && this.cimd.hosts.length > 0;
+  }
+
+  /** Clients with a URL client_id are accepted: what the server metadata announces. */
+  get urlClientsEnabled(): boolean {
+    return this.cimdEnabled || this.builtin.length > 0;
   }
 
   /** Re-read clients.json when it changed, so add-client needs no restart. */
@@ -118,6 +125,8 @@ export class ClientRegistry implements OAuthRegisteredClientsStore {
   }
 
   async lookup(clientId: string): Promise<ClientLookup> {
+    const known = this.builtin.find((c) => c.client_id === clientId);
+    if (known) return { ok: true, client: known, source: "builtin" };
     if (isUrlClientId(clientId)) {
       if (!this.cimd || !this.cimdEnabled)
         return {

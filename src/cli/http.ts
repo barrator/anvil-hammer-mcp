@@ -36,6 +36,7 @@ export async function runHttp(env: Env = process.env): Promise<void> {
     console.error(
       `[anvil-hammer-mcp] v${SERVER_VERSION} listening on ${http.listenHost}:${http.port}; ` +
         `MCP endpoint ${h.urls.mcp}; client metadata hosts: ${http.cimdHosts.join(", ") || "none"}; ` +
+        `OpenAI Codex: ${http.codex ? "accepted" : "refused"}; ` +
         `${config.access.size} world(s) in access file.`,
     );
   });

@@ -89,6 +89,7 @@ export async function startHttp(
     logDir: join(root, "logs"),
     logRetentionDays: 180,
     cimdHosts: ["claude.ai"],
+    codex: true,
     redirectUris: [...DEFAULT_REDIRECT_URIS],
     trustedProxies: [],
     ...o.http,

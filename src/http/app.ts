@@ -8,6 +8,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { hostHeaderValidation } from "@modelcontextprotocol/sdk/server/middleware/hostHeaderValidation.js";
 import { WorldAnvilApiError } from "../api/client.js";
 import type { Config } from "../config/index.js";
+import { CODEX_CLIENT } from "../oauth/builtin.js";
 import { CimdResolver } from "../oauth/cimd.js";
 import { ClientRegistry } from "../oauth/clients.js";
 import { type GrantEvent, type GrantLimits, GrantStore } from "../oauth/grants.js";
@@ -114,8 +115,11 @@ export function createHttpApp(o: HttpAppOptions): HttpApp {
   const cimd = http.cimdHosts.length
     ? new CimdResolver({ hosts: http.cimdHosts, fetch: o.cimdFetch, now: o.now })
     : undefined;
-  const clients = new ClientRegistry(join(http.oauthDir, "clients.json"), cimd, (message) =>
-    log.write({ event: "server", kind: "clients_file_error", detail: message }),
+  const clients = new ClientRegistry(
+    join(http.oauthDir, "clients.json"),
+    cimd,
+    (message) => log.write({ event: "server", kind: "clients_file_error", detail: message }),
+    http.codex ? [CODEX_CLIENT] : [],
   );
   const oauth = createOAuthServer({
     urls,

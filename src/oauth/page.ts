@@ -4,6 +4,7 @@
  * hash in the Content-Security-Policy.
  */
 import { createHash } from "node:crypto";
+import type { ClientSource } from "./clients.js";
 
 export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -58,8 +59,10 @@ ${body}
 export interface ConsentView {
   requestId: string;
   clientName: string;
-  /** "cimd": identity proven by the https URL of its document; "preregistered": listed by the owner. */
-  source: "cimd" | "preregistered";
+  /**
+   * "cimd": identity proven by the https URL of its document; "preregistered": listed by the owner;
+   *  "builtin": known to this server, not checked with its publisher. */
+  source: ClientSource;
   clientId: string;
   redirectHost: string;
   loopback: boolean;
@@ -67,10 +70,12 @@ export interface ConsentView {
 }
 
 export function consentPage(v: ConsentView): string {
-  const identity =
-    v.source === "cimd"
-      ? `Identity published at <span class="small">${escapeHtml(v.clientId)}</span>`
-      : `Client pre-registered on this server (<span class="small">${escapeHtml(v.clientId)}</span>)`;
+  const id = `<span class="small">${escapeHtml(v.clientId)}</span>`;
+  const identity = {
+    cimd: `Identity published at ${id}`,
+    preregistered: `Client pre-registered on this server (${id})`,
+    builtin: `Client known to this server (${id})`,
+  }[v.source];
   const loopback = v.loopback
     ? `<div class="warn"><strong>Local application.</strong> The authorization goes to a program on the
 computer that started this sign-in (${escapeHtml(v.redirectHost)}). Any program on that computer can claim

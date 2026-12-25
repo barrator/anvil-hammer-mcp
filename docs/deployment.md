@@ -145,28 +145,41 @@ Then run `/mcp` in Claude Code and choose the server to sign in. The sign-in pag
 
 Access tokens last 30 minutes and are renewed automatically; a sign-in stays valid for 30 days without use, and 90 days at most.
 
-**OpenAI Codex.** Register it once on the server; it needs no secret:
+**OpenAI Codex.** Codex needs only the address: the server knows its published identity.
+
+In the Codex app (the CLI and the IDE extension share its settings):
+
+1. Open **Settings**, then **MCP servers**, and add a server: **Streamable HTTP**, a name such as `world-anvil`, and the address `https://wa.203-0-113-7.sslip.io/mcp`. Leave any client ID field empty.
+2. Choose **Authenticate**. The sign-in page shows **127.0.0.1** or **localhost** and a warning: enter the passphrase only if you started this sign-in yourself.
+
+If the app shows no **Authenticate** button, run `codex mcp login world-anvil` once in a terminal. To do everything from the terminal:
+
+```bash
+codex mcp add world-anvil --url https://wa.203-0-113-7.sslip.io/mcp
+```
+
+- To make Codex ask before each write, add this line under `[mcp_servers.world-anvil]` in `~/.codex/config.toml`: `default_tools_approval_mode = "writes"`.
+- The server holds a copy of Codex's identity (`https://chatgpt.com/oauth/codex/client.json`) and fetches nothing from OpenAI. No other identity on that host is accepted. To refuse Codex, set `WA_OAUTH_CODEX=false` in `.env` and run `sudo docker compose up -d`; your `docker-compose.yml` needs the `WA_OAUTH_CODEX` line of version 1.5. Pre-registered clients are not affected.
+- What Codex reads from your worlds, secrets included, is sent to OpenAI.
+
+These steps follow Codex's published code and OpenAI's documentation, and offline tests replay the sign-in. They have not been tried with a real Codex yet.
+
+If the server answers "Client not accepted" or "Invalid redirect", OpenAI may have changed Codex's identity. Register Codex by hand instead; it needs no secret:
 
 ```bash
 sudo docker compose exec server /nodejs/bin/node dist/index.js add-client \
   --name "Codex" --redirect-uri http://127.0.0.1/callback
 ```
 
-Then, on the computer where Codex runs, with the `client_id` it printed:
+Then, on the computer where Codex runs, with the `client_id` it printed (run `codex mcp remove world-anvil` first if it is already there):
 
 ```bash
 codex mcp add world-anvil --url https://wa.203-0-113-7.sslip.io/mcp --oauth-client-id <client_id>
 ```
 
-Codex opens the sign-in page at once. It shows **127.0.0.1** and a warning: approve only if you started this sign-in yourself. To sign in again later, run `codex mcp login world-anvil` (`--no-browser` on a machine without one).
+Codex must print `OAuth callback URL: http://127.0.0.1/callback`. If something follows `/callback`, it could not read the server's metadata: check the address.
 
-- Codex must print `OAuth callback URL: http://127.0.0.1/callback`. If something follows `/callback`, it could not read the server's metadata: check the address, run `codex mcp remove world-anvil`, and add it again.
-- To make Codex ask before each write, add this line under `[mcp_servers.world-anvil]` in `~/.codex/config.toml`: `default_tools_approval_mode = "writes"`.
-- Register it by hand as above, not through Codex's published identity: that one is on `chatgpt.com`, which the server refuses and the gateway does not let it reach.
-
-These steps follow Codex's published code and are covered by offline tests. What Codex reads from your worlds, secrets included, is sent to OpenAI.
-
-**ChatGPT on the web (untested).** Where your plan offers custom MCP servers, the same method should apply: register the callback address ChatGPT shows you with `add-client`, and give ChatGPT the `client_id`.
+**ChatGPT on the web (untested).** Where your plan offers custom MCP servers, a pre-registered client should work: register the callback address ChatGPT shows you with `add-client`, and give ChatGPT the `client_id`.
 
 **Other MCP clients.** Clients that do not publish an identity can use a pre-registered public client (no secret):
 
